@@ -11,6 +11,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   its pull request, and a run cut off by a session's end resumes when the next session starts. Deletes, deploys,
   settings and credentials still come to you.
 
+### Changed
+- A design pass across the tabs: a filled button is kept for each screen's one next step (Tickets' **Connect** is
+  now one), while a picked toggle on the desktop is marked ✓ instead of filled; the Overview's Steps and Approach
+  take the small-capitals headings every other section has, with room above Checks; the Rules tab says
+  "1 line" and names its figures as tokens.
+
 ## [0.15.1] - 2026-11-17
 
 ### Added
