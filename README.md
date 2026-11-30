@@ -63,7 +63,7 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 | `/cockpit test` | run the Verify pipeline now |
 | `/cockpit explain` | Claude writes (or refreshes) a [codebase guide](docs/overview.md#codebase-guide) at `docs/CODEBASE.md` that you can then ask it to change |
 | `/cockpit restructure [what for]` | agents research the web for your stack's practices and Claude [proposes a structure](docs/overview.md#restructure), for a new project or an old one; nothing moves until you run `/cockpit restructure agree` |
-| `/cockpit mode <auto\|ask\|off>` | the judges decide, advise, or stay off |
+| `/cockpit mode <auto\|ask\|off\|full>` | the judges decide, advise, or stay off; **full**: they decide everything and the autopilot runs [fully on its own](docs/autopilot.md#full-mode-fully-on-its-own) |
 | `/cockpit flow <plan\|task\|build\|docs\|check\|answer>` | put the current task on another [flow](docs/flows.md) (where its steps come from) |
 | `/cockpit focus [on\|off]` | hide or show Claude's tool activity in the chat |
 | `/cockpit theme <auto\|paper\|white\|black\|solarized\|nord>` | switch the theme |

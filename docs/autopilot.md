@@ -51,9 +51,27 @@ pass.
 It runs until you stop it or a limit is hit, and needs the judges deciding (Auto, `/cockpit mode auto`). The Overview's card shows
 the round, the vision, the goal being built (or that it is scouting) and how many goals were built.
 
+## Full mode: fully on its own
+
+`/cockpit mode full`, then start a task or the product owner **with a budget or a time limit**
+(`/cockpit task $20 4h <goal>`). The run then:
+
+- never pauses for a stall: cycles that change nothing, or tick nothing, are told to take another approach and go on;
+  a finished roadmap the judges still doubt twice ends as built, with their points noted; a product owner whose goals
+  are set aside goes on scouting, and with no usable vote builds its own first option;
+- commits, pushes its branch, opens a pull request and merges it once its checks pass;
+- is kept in `.cockpit/autopilot.json` and goes on by itself when the next session in the repository starts, its
+  spend still counted against the budget (the hours count wall time, between sessions too). A run you stopped or
+  interrupted, one that hit its limit, or one another open session holds, stays as it is.
+
+It still stops at its budget or time limit, when you interrupt a turn, and on a step that deletes branches,
+force-pushes, deploys, releases, or touches settings, permissions or credentials. Without a budget or time limit Full
+keeps the pauses above, since nothing else would ever stop it. Claude's own git commands still go through Claude
+Code's permission mode.
+
 ## What neither does
 
-Neither pushes, publishes, deploys, deletes branches or changes settings, permissions or credentials: a step that needs
+Outside Full mode, neither pushes, publishes, deploys, deletes branches or changes settings, permissions or credentials: a step that needs
 one pauses the run for you, whatever the judges would say. Commits follow your Git settings.
 
 [All docs](README.md) · [Project README](../README.md)

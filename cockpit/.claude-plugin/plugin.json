@@ -44,12 +44,13 @@
     "mode": {
       "type": "string",
       "title": "Judges",
-      "description": "auto: the judges decide, and only advise on what is hard to undo; ask: they advise, you decide; off: no judges.",
+      "description": "auto: the judges decide, and only advise on what is hard to undo; ask: they advise, you decide; off: no judges; full: the judges decide everything, and an autopilot with a budget or time limit pushes, opens and merges pull requests, never pauses for you, and resumes when a session starts.",
       "default": "auto",
       "options": [
         "auto",
         "ask",
-        "off"
+        "off",
+        "full"
       ]
     },
     "judgeModels": {

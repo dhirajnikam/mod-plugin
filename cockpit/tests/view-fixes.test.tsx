@@ -105,7 +105,7 @@ test('the decision mode reads the same in the header, under the Overview, under 
   // A word that is no mode lists the three with what each means, and changes nothing
   const usage = await run($, 'mode sometimes')
   for (const m of MODES) expect(usage).toContain(`${m.id} (${m.what})`)
-  expect(await textOf($, hint)).toContain(`"${MODES[2]!.status}"`)
+  expect(await textOf($, hint)).toContain(`"${MODES.at(-1)!.status}"`)
 })
 
 test("a pull request's review and checks are worded the same on the Overview and the Git tab", { timeoutMs: 20_000 }, async ($, on) => {

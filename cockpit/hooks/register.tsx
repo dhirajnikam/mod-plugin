@@ -17,7 +17,7 @@ import { loadAccounts } from './git/accounts'
 import { refreshRepo, loadGitPrefs } from './git/git'
 import { livePr } from './git/pr'
 import { snapTurn } from './git/turns-io'
-import { nextStep } from './judges/autopilot'
+import { nextStep, resumeSavedRun, saveRun } from './judges/autopilot'
 import { setJudgeModels } from './judges/judges'
 import { personSpoke, judgeQuestions, personAnswered } from './judges/decisions'
 import { loadGuide } from './memory/explain'
@@ -81,8 +81,8 @@ export const register: Register = (on, options) => {
     // The command and the timers first: a load below that fails must not leave /cockpit unregistered
     await $.command.register({
       name: 'cockpit',
-      description: 'Open the Cockpit pane; or: task|autopilot [$budget] [hours h] <goal> (stop, resume), product [$budget] [hours h] <vision> (stop, resume), focus [on|off], explain (Claude writes a codebase guide), restructure [what for] (agents research the web and propose a layout; restructure agree applies it), theme <auto|paper|white|black|solarized|nord>, mode <auto|ask|off>, tab <overview|files|agents|git|rules|tickets>, tickets <jira|notion> [project] (connect and list the projects, or set the project of this repository and list its tickets), ticket <KEY> (the summary of a ticket and the work it means), flow <plan|task|build|docs|check|answer>, run <agents> [-- task], test',
-      argumentHint: '[task [$budget] [hours h] <goal> | product [$budget] [hours h] <vision> | explain | restructure [what for | agree] | focus [on|off] | theme <name> | mode <auto|ask|off> | tab <name> | tickets <jira|notion> [project] | ticket <KEY> | flow <name> | run <agents> [-- task] | test]',
+      description: 'Open the Cockpit pane; or: task|autopilot [$budget] [hours h] <goal> (stop, resume), product [$budget] [hours h] <vision> (stop, resume), focus [on|off], explain (Claude writes a codebase guide), restructure [what for] (agents research the web and propose a layout; restructure agree applies it), theme <auto|paper|white|black|solarized|nord>, mode <auto|ask|off|full>, tab <overview|files|agents|git|rules|tickets>, tickets <jira|notion> [project] (connect and list the projects, or set the project of this repository and list its tickets), ticket <KEY> (the summary of a ticket and the work it means), flow <plan|task|build|docs|check|answer>, run <agents> [-- task], test',
+      argumentHint: '[task [$budget] [hours h] <goal> | product [$budget] [hours h] <vision> | explain | restructure [what for | agree] | focus [on|off] | theme <name> | mode <auto|ask|off|full> | tab <name> | tickets <jira|notion> [project] | ticket <KEY> | flow <name> | run <agents> [-- task] | test]',
     })
     for (const t of timers) t.cancel()
     timers = []
@@ -103,6 +103,8 @@ export const register: Register = (on, options) => {
     timers.push($.clock.every(15000, async () => {
       // The terminal's background, so Auto switches when the terminal does
       if ((await look($)).theme === 'auto') await readTermBg($).catch(() => null)
+      // A running autopilot's lease, so the next session knows whether this one still holds it
+      if ((await look($)).autopilot?.status === 'running') await saveRun($).catch(() => null)
       if (await paneShown($)) {
         // Each reading by itself: one that fails must not skip the rest of the tick
         await refreshRepo($).catch(() => null)
@@ -131,6 +133,8 @@ export const register: Register = (on, options) => {
     await loadSaved($).catch(() => null)
     await loadAccounts($)
     await measure($)
+    // Full mode: a run the last session left running goes on by itself
+    await resumeSavedRun($).catch(() => null)
     void registerExperts($)
     void discoverAgentTypes($)
     // Focus keeps the pane closed until /cockpit asks for it

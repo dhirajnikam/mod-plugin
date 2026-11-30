@@ -8,8 +8,9 @@ Claude asks you things two ways: its question box in the middle of a turn, and t
 - **For the autopilot** the judges weigh evidence, not a summary of the conversation: a claim of done comes with the roadmap, the commits since the run began, the uncommitted changes and the end of Claude's answer, and the reasons of those who voted Not done go into the next cycle as what is missing. The product owner's next goal is theirs alone: they choose from its options, and a split goes to the option with the most votes. See [Autopilot](autopilot.md).
 - **Ask me**: every decision is yours. The judges still vote and say what they recommend: above the prompt (⚖), in the chat for a next step, and in the Overview beside what you chose.
 - **Off**: no judges and no model calls for them.
+- **Full** (opt in): the judges decide everything. Questions only you could answer, a multi-select (its one most-voted reply), a fourth answer in a row, pushes, pull requests, merges and the app's merge and pull-request buttons are all theirs, and a split goes to the option with the most votes. Deletes, deploys, releases, sends, settings, permissions and credentials still come to you. With the autopilot it also [runs fully on its own](autopilot.md#full-mode-fully-on-its-own).
 
-Switch in the Overview's Decisions card or with `/cockpit mode auto|ask|off`; the choice is kept across sessions.
+Switch in the Overview's Decisions card or with `/cockpit mode auto|ask|off|full`; the choice is kept across sessions.
 
 **Judge models**: the judges vote on Haiku, the quickest model. `judgeModels` in `/config` (or on the install screen) puts bigger models on some seats: `mixed` seats Haiku and Sonnet in turn, `wide` Haiku, Sonnet and Opus. That is slower and costs more, but the panel no longer shares one model's blind spots.
 

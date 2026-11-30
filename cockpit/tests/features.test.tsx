@@ -198,6 +198,34 @@ test('the judges answer at most three next steps in a row; your own prompt start
   expect(log.submitted.length).toBe(4)
 })
 
+test('in Full the judges answer your own questions, past three in a row, and the merge button; settings still come to you', { timeoutMs: 20_000 }, async ($, on) => {
+  const log = stand($, on, { votes: [0, 0, 0] })
+  await $.command.run({ command: 'cockpit', args: 'mode full' } as never)
+  await nextStep($, 'Does the new Agents tab look right in your pane?', [{ label: 'Looks good', message: 'Good.' }, { label: 'Needs changes', message: 'Change it.' }])
+  await settle()
+  expect(log.submitted).toEqual(['Good.'])
+  for (const n of [1, 2, 3, 4]) {
+    await nextStep($, `Step ${n}?`, replies)
+    await settle()
+  }
+  expect(log.submitted.length).toBe(5)
+  await nextStep($, 'Merge the pull request?', [{ label: 'Merge', action: 'merge' }, { label: 'Wait' }])
+  await settle()
+  expect(log.submitted.at(-1)).toBe('Merge')
+  await nextStep($, "Add permission allow rules for Cockpit's agents to your settings?", [{ label: 'Add the rules', message: 'Add them.' }, { label: 'Not now' }])
+  await settle()
+  expect(log.submitted.length).toBe(6)
+  expect(log.notes.join()).toContain('it is hard to undo, so it is yours to decide')
+})
+
+test('in Full a split goes to the most votes instead of waiting for you', { timeoutMs: 20_000 }, async ($, on) => {
+  const log = stand($, on, { votes: [0, 1, 2], score: 2 })
+  await $.command.run({ command: 'cockpit', args: 'mode full' } as never)
+  await nextStep($, 'Which approach?', [{ label: 'A', message: 'Take A.' }, { label: 'B', message: 'Take B.' }, { label: 'C', message: 'Take C.' }])
+  await settle()
+  expect(log.submitted).toEqual(['Take A.'])
+})
+
 test('the Verify pipeline runs the Prover then the Breaker, handing the report along; cases fill the Agents tab and the band', async ($, on) => {
   const log = stand($, on)
   await $.command.run({ command: 'cockpit', args: 'test' } as never)

@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Full mode** (`/cockpit mode full`, opt in): the judges decide everything, a split going to the most votes, and
+  an autopilot with a budget or time limit runs fully on its own: no pauses for stalls, it pushes, opens and merges
+  its pull request, and a run cut off by a session's end resumes when the next session starts. Deletes, deploys,
+  settings and credentials still come to you.
+
 ## [0.15.1] - 2026-11-17
 
 ### Added

@@ -535,7 +535,7 @@ export function Overview($: $, v: V) {
           {!isOpen('dec') && <Text color={t.faint} size="footnote">{modeOf(s.mode).status}</Text>}
         </Box>
         {isOpen('dec') && <Seg v={v} id="mode" value={s.mode} items={MODES.map(m => [m.id, m.label] as [typeof m.id, string])} onPick={k => set($, { mode: k })} />}
-        {isOpen('dec') && <Text color={t.dim} size="footnote" wrap="wrap">{s.mode === 'off' ? 'Judges off: every question and next step is yours, with no advice.' : `${s.mode === 'auto' ? 'The judges answer questions and next steps; anything hard to undo, a split, or a fourth in a row comes to you with their advice.' : 'Every question and next step is yours; the judges say what they recommend.'} Complexity 0–3 → 3 judges · 4–6 → 6 · 7–10 → 9 · two thirds to pass.`}</Text>}
+        {isOpen('dec') && <Text color={t.dim} size="footnote" wrap="wrap">{s.mode === 'off' ? 'Judges off: every question and next step is yours, with no advice.' : `${s.mode === 'full' ? 'The judges answer every question and next step, a split going to the most votes; pushes, pull requests and merges are theirs too. Only deletes, deploys, settings and credentials come to you.' : s.mode === 'auto' ? 'The judges answer questions and next steps; anything hard to undo, a split, or a fourth in a row comes to you with their advice.' : 'Every question and next step is yours; the judges say what they recommend.'} Complexity 0–3 → 3 judges · 4–6 → 6 · 7–10 → 9 · two thirds to pass.`}</Text>}
         {(isOpen('dec') ? decs : decs.slice(0, 3)).map(d => {
           const tl = tally(d)
           const open = s.ui.openDec === d.id
