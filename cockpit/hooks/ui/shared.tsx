@@ -64,6 +64,18 @@ export function Seg<K extends string>({ v, id, items, value, onPick }: { v: V; i
   )
 }
 
+// The one action a screen leads with (an empty state's next step): the surface's primary button on a graphical one, a
+// filled chip on the terminal
+export function Primary({ v, id, label, onPress }: { v: V; id: string; label: string; onPress: () => unknown }) {
+  const { Button, Text } = v.ui
+  if (v.desk) return <Button key={id} label={label} variant="primary" onPress={onPress} />
+  return (
+    <Button key={id} plain onPress={onPress}>
+      <Text backgroundColor={v.t.accent} color={v.t.bg || 'inverseText'} bold>{` ${label} `}</Text>
+    </Button>
+  )
+}
+
 export function Check({ v, id, on, label, onPress }: { v: V; id: string; on: boolean; label: string; onPress: () => unknown }) {
   const { Button, Text } = v.ui
   return (

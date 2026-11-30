@@ -166,7 +166,7 @@ export function Overview($: $, v: V) {
             </Box>
           )}
       {(vs.cases.length > 0 || vs.running || err) && (
-        <Box flexDirection="column">
+        <Box flexDirection="column" marginTop={v.desk ? 'sm' : 0}>
           <Head v={v} label={err || vs.fail ? 'Checks · failing' : 'Checks'} {...(err || vs.fail ? { color: t.bad } : {})} />
           {err && (
             <Text wrap="wrap">
@@ -200,7 +200,7 @@ export function Overview($: $, v: V) {
       {Guide($, v)}
       {p.steps.length > 0 && (
         <Box flexDirection="column">
-          <Text color={t.dim}>Steps</Text>
+          <Head v={v} label="Steps" />
           {p.steps.map((x, i) => (
             <Text key={`step-${i}-${x.name}`} color={x.st === 'active' ? t.text : x.st === 'done' ? t.dim : t.faint} bold={x.st === 'active'} wrap="truncate-end">
               {`${x.st === 'done' ? '✓' : x.st === 'active' ? '◌' : x.st === 'skipped' ? '↷' : '·'} ${x.name}`}
@@ -210,7 +210,7 @@ export function Overview($: $, v: V) {
       )}
       {decs.length > 0 && (
         <Box flexDirection="column">
-          <Text color={t.dim}>Approach</Text>
+          <Head v={v} label="Approach" />
           {decs.slice(0, 3).map(d => (
             <Text key={`ap-${d.id}`} color={t.text} wrap="wrap">{approachLine(d)}</Text>
           ))}

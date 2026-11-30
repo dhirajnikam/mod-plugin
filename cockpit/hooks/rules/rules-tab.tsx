@@ -91,7 +91,7 @@ export function Rules($: $, v: V) {
                 <Text color={fl.missing ? t.bad : t.text} size="footnote" wrap="truncate-start">{`${fl.via ? '↳ ' : ''}${fl.label ?? fl.path}`}</Text>
               </Box>
               <Text color={fl.missing ? t.bad : fl.long || fl.outside || fl.skipped ? t.busy : t.dim} size="footnote">
-                {fl.missing ? 'missing' : fl.skipped ? `${fl.skipped}, not read` : `${fl.lines} lines · ≈${fl.tokens}${fl.long ? ' · over 200 lines (advised)' : ''}${fl.outside ? ' · outside, loads once approved' : ''}`}
+                {fl.missing ? 'missing' : fl.skipped ? `${fl.skipped}, not read` : `${plural(fl.lines, 'line')} · ≈${fl.tokens} tokens${fl.long ? ' · over 200 lines (advised)' : ''}${fl.outside ? ' · outside, loads once approved' : ''}`}
               </Text>
             </Box>
           ))}

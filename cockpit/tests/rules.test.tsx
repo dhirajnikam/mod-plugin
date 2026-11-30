@@ -560,11 +560,11 @@ test('the Rules tab shows what loads every session, from the real files and thei
   expect(d).toContain('LOADS EVERY SESSION')
   // Each file by its path from the repository or from ~, with its lines and tokens
   expect(d).toContain('"CLAUDE.md"')
-  expect(d).toContain('4 lines · ≈12')
+  expect(d).toContain('4 lines · ≈12 tokens')
   expect(d).toContain('↳ docs/style.md')
   expect(d).toContain('↳ gone.md')
   expect(d).toContain('"missing"')
-  expect(d).toContain('250 lines · ≈313 · over 200')
+  expect(d).toContain('250 lines · ≈313 tokens · over 200')
   expect(d).toContain('~/.claude/CLAUDE.md')
   // A file over 1 MB is listed, not read; an import beyond the repository and home waits for approval, uncounted
   expect(d).toContain('↳ docs/big.log')
@@ -577,7 +577,7 @@ test('the Rules tab shows what loads every session, from the real files and thei
   expect(d).toContain('MCP servers on: 1')
   // Every figure adds up to the total shown
   // Every figure drawn adds up to the total shown: the four files that load (not the one from outside), and the two skills
-  const figures = [...d.matchAll(/ lines · ≈(\d+)([^"]*)"/g)].filter(m => !m[2]!.includes('outside')).map(m => Number(m[1]))
+  const figures = [...d.matchAll(/ lines? · ≈(\d+) tokens([^"]*)"/g)].filter(m => !m[2]!.includes('outside')).map(m => Number(m[1]))
   expect(figures).toHaveLength(4)
   const files = figures.reduce((a, b) => a + b, 0)
   const skill = (name: string) => Number(d.match(new RegExp(`"  ${name} · ≈(\\d+)"`))![1])

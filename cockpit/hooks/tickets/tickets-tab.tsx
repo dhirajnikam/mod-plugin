@@ -3,7 +3,7 @@ import type { $ } from '../core/core'
 import { set, setUi } from '../core/core'
 import { cut, plural } from '../core/text'
 import type { V } from '../ui/shared'
-import { sp, Seg, Head, Check, More } from '../ui/shared'
+import { sp, Seg, Head, Check, More, Primary } from '../ui/shared'
 import { EMPTY, SOURCES, ticketLabel, ticketTree, ticketTypes } from './tickets'
 import { connect, forget, refresh, startWork, findProjects, setSource, pickProject, clearProject, openTicket, explain, workOn } from './tickets-io'
 
@@ -80,7 +80,9 @@ export function TicketsTab($: $, v: V) {
       {!c?.server && (
         <Box flexDirection="column">
           {!!c?.why && <Text color={t.busy} wrap="wrap">{c.why}</Text>}
-          {link('tk-connect', busy ?? `Connect ${name}`, () => connect($, tk.source))}
+          <Box alignItems="flex-start">
+            <Primary v={v} id="tk-connect" label={busy ?? `Connect ${name}`} onPress={() => connect($, tk.source)} />
+          </Box>
         </Box>
       )}
       {!!c?.server && !p && (
