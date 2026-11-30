@@ -359,6 +359,8 @@ export const register: Register = (on, options) => {
   on('session.end', async ($, e, next) => {
     await measure($).catch(() => null)
     await saveHistory($).catch(() => null)
+    // A running autopilot gives up its lease, so the next session takes it on at once
+    if ((await look($)).autopilot?.status === 'running') await saveRun($, true).catch(() => null)
     return next(e)
   }).catch(($, e, next) => next(e))
 

@@ -312,16 +312,25 @@ test('Full resumes a run the last session left running, its spend carried; a sto
   const start = () => $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never).then(settle)
   // In Auto it is left alone
   log.prefs = { mode: 'auto' }
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0 })
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: true })
+  await start()
+  expect(log.submitted.length).toBe(0)
+  // Saved while it ran in Auto: it never resumes into Full's pushes
+  log.prefs = { mode: 'full' }
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: false })
+  await start()
+  expect(log.submitted.length).toBe(0)
+  // Held by another session's fresh lease: left to it
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 9e15, free: true })
   await start()
   expect(log.submitted.length).toBe(0)
   // Stopped by you: left alone in Full too
   log.prefs = { mode: 'full' }
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap: { ...ap, status: 'stopped' }, spent: 5, session: 7, savedAt: 0 })
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap: { ...ap, status: 'stopped' }, spent: 5, session: 7, savedAt: 0, free: true })
   await start()
   expect(log.submitted.length).toBe(0)
-  // Running when its session ended: it goes on at the next cycle, the $5 spent still counted against the $20
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0 })
+  // Running when its session ended (which released its lease): it goes on at the next cycle, the $5 spent still counted
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: true })
   await start()
   expect(log.submitted.at(-1)).toContain('Autopilot, cycle 4. Goal: add offline sync')
   expect(log.notes.join()).toContain('resumed from the last session')
@@ -329,4 +338,7 @@ test('Full resumes a run the last session left running, its spend carried; a sto
   // A second start (an enable) does not send it twice
   await start()
   expect(log.submitted.length).toBe(1)
+  // The session's end releases the lease, so a restart a moment later takes the run on
+  await $.session.end({ reason: 'exit' } as never).catch(() => null)
+  expect(JSON.parse(log.files['/repo/.cockpit/autopilot.json']!).savedAt).toBe(0)
 })

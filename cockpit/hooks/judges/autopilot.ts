@@ -30,7 +30,7 @@ const productRules = (free: boolean) => `How the product owner works:
 - Study where the product stands (its code, README, docs, tests and open issues) and where its field is going: search the web for how similar products and well-known open-source projects are moving, what their users ask for, and what is new.
 - Propose the next goal: two to four options, each a goal one task can finish and prove with checks, each moving the product toward the vision. Prefer what the trends and the product's gaps make most valuable now.
 - Build nothing this round, and ask the person nothing: the judges choose among your options.
-${free ? FULL_SAFETY : SAFETY}
+${free ? '- Change nothing this round: no commits, pushes or pull requests.' : SAFETY}
 - End your answer with one line per option, the last lines of your answer: "PRODUCT: OPTION <the goal> :: <why now, from the trends and the product's state>".`
 // What the last four cycles of this goal did, from their flows (each named by its prompt's first line, "Autopilot,
 // cycle N. Goal: <goal>"): so a cycle builds on them instead of repeating them; another goal's cycles are left out
@@ -84,19 +84,22 @@ async function sendCycle($: $) {
   if (!ap || ap.status !== 'running') return
   const free = freeRun(s, ap)
   const text = ap.phase === 'scout' ? productPrompt(ap, free) : autopilotPrompt(ap, cycleMemory(s.flows, ap.goalAt ?? ap.at, ap.goal), free)
-  submitPrompt($, text, () => stopAutopilot($, 'paused', 'its next cycle could not be sent'))
+  // Saved first: submitPrompt's retry counts on this hook returning soon after it
   await saveRun($)
+  submitPrompt($, text, () => stopAutopilot($, 'paused', 'its next cycle could not be sent'))
 }
 
 // The run kept in .cockpit/autopilot.json, so a Full run cut off by the session's end goes on in the next one. spent:
 // its dollars so far, since a new session's cost starts again; savedAt is refreshed while it runs (a lease)
-type SavedRun = { ap: Autopilot; spent: number; session: number; savedAt: number }
+// free: it ran in Full with a limit, the only kind that resumes by itself
+type SavedRun = { ap: Autopilot; spent: number; session: number; savedAt: number; free?: boolean }
 const LEASE_MS = 120_000
-export async function saveRun($: $) {
+// release: the session is ending, so its lease goes at once and the next session may take the run
+export async function saveRun($: $, release = false) {
   const dir = await cockpitDir($)
   const s = await look($)
   if (!dir || !s.autopilot) return
-  const run: SavedRun = { ap: s.autopilot, spent: Math.max(0, s.cost - s.autopilot.costAt), session: s.sessionAt ?? 0, savedAt: await $.clock.now() }
+  const run: SavedRun = { ap: s.autopilot, spent: Math.max(0, s.cost - s.autopilot.costAt), session: s.sessionAt ?? 0, savedAt: release ? 0 : await $.clock.now(), free: freeRun(s, s.autopilot) }
   await $.fs.write(`${dir}/autopilot.json`, JSON.stringify(run)).catch(() => null)
 }
 // At a session's start in Full: a run that was still running when its session ended, with a limit left, goes on. One
@@ -108,7 +111,7 @@ export async function resumeSavedRun($: $) {
   if (s.mode !== 'full' || s.autopilot?.status === 'running' || !dir) return
   const run = await $.fs.read(`${dir}/autopilot.json`).then(t => JSON.parse(String(t)) as SavedRun).catch(() => null)
   const now = await $.clock.now()
-  if (!run?.ap || run.ap.status !== 'running' || !freeRun(s, run.ap) || run.session === (s.sessionAt ?? 0) || now - run.savedAt < LEASE_MS) return
+  if (!run?.ap || run.ap.status !== 'running' || !run.free || !freeRun(s, run.ap) || run.session === (s.sessionAt ?? 0) || now - run.savedAt < LEASE_MS) return
   // The hours count wall time, the time between sessions too
   if ((run.ap.budget && run.spent >= run.ap.budget) || (run.ap.hours && now - run.ap.at >= run.ap.hours * 3_600_000)) return
   const ap = run.ap

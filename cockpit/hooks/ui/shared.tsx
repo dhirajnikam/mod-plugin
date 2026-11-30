@@ -55,7 +55,7 @@ export function Seg<K extends string>({ v, id, items, value, onPick }: { v: V; i
           <Button key={`${id}-${k}`} label={k === value ? `✓ ${label}` : label} variant="secondary" onPress={() => onPick(k)} />
         ) : (
           <Button key={`${id}-${k}`} plain onPress={() => onPick(k)}>
-            <Text backgroundColor={k === value ? v.t.accent : v.t.track} color={k === value ? v.t.bg || 'inverseText' : v.t.dim} bold={k === value}>
+            <Text backgroundColor={v.t.track} color={k === value ? v.t.accent : v.t.dim} bold={k === value}>
               {` ${label} `}
             </Text>
           </Button>
