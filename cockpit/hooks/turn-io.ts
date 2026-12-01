@@ -134,9 +134,11 @@ export async function trackPlan($: $, e: { tool: string; agentId?: string }, r: 
   if (typeof r !== 'object' || r === null || ('deny' in r && (r as { deny?: unknown }).deny) || ('isError' in r && (r as { isError?: unknown }).isError)) return
   const result = 'result' in r ? (r as { result?: unknown }).result : undefined
   if (agentId) {
-    const known = (await look($)).agents.some(a => a.id === agentId)
-    if (!known) return void planSeen(agentId, held => applyPlan(held, tool, e as Record<string, unknown>, result))
-    return set($, s => ({ agents: s.agents.map(a => (a.id === agentId ? { ...a, plan: applyPlan(a.plan ?? [], tool, e as Record<string, unknown>, result) } : a)) }))
+    // Row or hold, decided in the one update: a row that lands between a look and a hold would never get the plan
+    return set($, s => {
+      if (!s.agents.some(a => a.id === agentId)) return void planSeen(agentId, held => applyPlan(held, tool, e as Record<string, unknown>, result)), {}
+      return { agents: s.agents.map(a => (a.id === agentId ? { ...a, plan: applyPlan(a.plan ?? [], tool, e as Record<string, unknown>, result) } : a)) }
+    })
   }
   await set($, s => ({
     flows: patchFlow(s.flows, 'last', f => ({ plan: applyPlan(f.plan ?? [], tool, e as Record<string, unknown>, result, s.flows.slice(0, -1).map(x => x.plan ?? [])) })),
