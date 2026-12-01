@@ -1,7 +1,7 @@
 import type { Decision } from '../../types'
 import type { $ } from '../core/core'
 import { look, set, toast, note } from '../core/core'
-import { patchFlow } from '../flows/flows'
+import { patchFlow, activityNow } from '../flows/flows'
 import { nJ, tally, SEATS, seatModel } from './judges'
 import { whoDecides, mayPress } from './policy'
 
@@ -48,7 +48,7 @@ export async function judge($: $, id: string, q: string, opts: { label: string; 
   }
   const n = nJ(score)
   await set($, s => ({
-    activity: `Judging · ${n} judges`,
+    ...activityNow(`Judging · ${n} judges`),
     decisions: s.decisions.map(d => (d.id === id ? { ...d, score, signals, votes: Array(n).fill(-1), reasons: Array(n).fill(''), models: Array.from({ length: n }, (_, i) => seatModel(i)), status: d.status === 'you' ? 'you' : 'voting' } : d)),
   }))
   const brief = await briefing
@@ -105,7 +105,7 @@ export async function judgeQuestions($: $, qs: { question: string; multiSelect?:
     flows: patchFlow(st.flows, 'running', f => ({ decisions: f.decisions + asked.length })),
   }))
   const toPerson = async () => {
-    await set($, { waiting: ids[0] ?? '', activity: 'Waiting for your answer' })
+    await set($, { waiting: ids[0] ?? '', ...activityNow('Waiting for your answer') })
     return { ids, answers: null }
   }
   const v = whoDecides({ mode: s.mode, judgedRun: s.judgedRun, piloting: false }, asked.map(q => ({ question: q.question, multi: q.multiSelect, replies: q.options })))
@@ -121,7 +121,7 @@ export async function judgeQuestions($: $, qs: { question: string; multiSelect?:
     if (!win) return toPerson()
     answers[q.question] = win
   }
-  await set($, { activity: 'Judges decided' })
+  await set($, activityNow('Judges decided'))
   return { ids, answers }
 }
 

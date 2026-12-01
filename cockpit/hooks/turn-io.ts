@@ -44,9 +44,8 @@ export async function resumeFlow($: $, now: number) {
 export function toolStarted($: $, tool: string, input: Record<string, unknown>, op: FileOp | null) {
   const step = stepOf(tool, input)
   return set($, s => ({
-    activity: activityOf(tool, input),
     ...(op ? { ops: [...s.ops, op].slice(-200) } : {}),
-    ...toolFlow(s, step, op),
+    ...toolFlow(s, step, op, activityOf(tool, input)),
   }))
 }
 

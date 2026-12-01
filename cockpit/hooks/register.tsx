@@ -1,7 +1,7 @@
 
 import type { Register } from 'claude-code'
 
-import type { Changed, Ph } from '../types'
+import type { Ph } from '../types'
 import { ACTS, act } from './acts'
 import { runCockpitCommand } from './commands'
 import { set, look, note, loadPrefs, applyOptions, openPane, readTermBg } from './core/core'
@@ -14,9 +14,10 @@ import { resetNoVerdict, sawRefusal, noVerdictHooks } from './core/no-verdict'
 import { liveTimers } from './live'
 import { goal } from './flows/goal'
 import { drawings } from './chat/drawings'
-import { writeSteps, turnBegan, turnOpened, turnDropped, turnEdited, turnEnded, carryOnNext, takeCarryOn, queuePrompt, clearQueued, takeQueued, resetTurns } from './flows/flows-io'
+import { carriesOn, promptQueued, promptOpens, promptRefused, promptStepped, turnCarries, turnStarts, turnEndFailed } from './flows/flow-hooks'
+import { turnEdited, turnEnded, resetTurns } from './flows/turns'
 import { toOp, isEditTool } from './flows/tools'
-import { openFlow, dropFlow, resumeFlow, toolStarted, toolFailed, toolDone, mainTurnEnd, trackPlan } from './turn-io'
+import { toolStarted, toolFailed, toolDone, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
 import { refreshRepo, loadGitPrefs } from './git/git'
 import { snapTurn } from './git/turns-io'
@@ -41,14 +42,6 @@ export const register: Register = (on, options) => {
   let root = ''
   // The live-figure timers, so a second session.start (an enable) replaces them rather than doubling them
   let timers: { cancel: () => void }[] = []
-
-  // A turn begins: nothing of its own changed yet, and the repository as its flow's opening read it is what its end
-  // compares with (the turn bookkeeping lives in flows/flows-io.ts)
-  const beginTurn = async <F extends { changes: Changed[] }>(opening: Promise<F>) => {
-    const flow = await opening
-    turnBegan(flow.changes)
-    return flow
-  }
 
   // Agents finished while others of theirs still ran, for the one notice when the last is done
   const batch = new Set<string>()
@@ -97,22 +90,18 @@ export const register: Register = (on, options) => {
     // Cockpit's own hand-off of an agent start is no task of yours: no flow, no steps (turn.start drops the mark)
     if (isHandoff(e.text)) return next(e)
     // A command (/goal) or the engine's own message: the turn it starts carries on the last flow
-    if (e.command || e.isMeta || !e.text.trim()) {
-      carryOnNext()
-      return next(e)
-    }
+    if (carriesOn(e)) return next(e)
     const now = await $.clock.now()
     if (e.origin?.kind === 'composer') await personSpoke($, now)
     // Typed over a running turn: that turn and its flow go on; this one opens its own flow if a turn starts with it
     if (e.turnId) {
       const r = await next(e)
-      if (!('drop' in r && r.drop)) queuePrompt((r.text ?? e.text).trim())
+      if (!('drop' in r && r.drop)) promptQueued(r.text ?? e.text)
       return r
     }
     // Idle, so any prompt typed over an earlier turn has run or was read inside it
-    clearQueued()
     const was = await look($)
-    const flow = await beginTurn(openFlow($, e.text, now))
+    const flow = await promptOpens($, e.text, now)
     // Files changed since the last turn (an editor, a checkout) join the memory, in the background so the prompt is not held
     void syncMemory($).catch(() => null)
     // What the prompt brings to mind goes beside it, so Claude checks those features first
@@ -120,43 +109,20 @@ export const register: Register = (on, options) => {
     const r = await next(cue ? { ...e, context: [...(e.context ?? []), cue] } : e)
     // Refused beneath (a settings hook's block, the engine's limit): no turn runs, so no flow either
     if ('drop' in r && r.drop) {
-      turnDropped()
-      await dropFlow($, flow.id, was)
+      await promptRefused($, flow.id, was)
       return r
     }
     // Its own steps, in the background so the prompt is not held
-    void writeSteps($, flow.id, e.text.trim()).catch(() => null)
+    promptStepped($, flow.id, e.text.trim())
     return r
   }).catch(($, e, next) => next(e))
 
-  // Every main turn runs in a flow. A prompt typed over a turn that the engine ran as a turn of its own opens its flow
-  // now; so does a prompt another plugin's hook kept from Cockpit's prompt.submit. A turn with no prompt of yours (a
-  // /goal carrying on, a background task's notice, a continuation) carries on the last flow, or opens the goal's flow
-  // when /goal was set after it ended
+  // Which flow a turn belongs to is flows/flow-hooks.ts's; the handoff mark is agents'
   on('turn.start', async ($, e, next) => {
     if (e.agentId) return next(e)
-    const text = e.text.trim()
-    const carried = takeCarryOn() || !text
+    const carried = turnCarries(e.text)
     if (takeHandoff(e.text)) return next(e)
-    const now = await $.clock.now()
-    const s = await look($)
-    const last = s.flows[s.flows.length - 1]
-    const fresh = async (task: string) => {
-      const flow = await beginTurn(openFlow($, task, now))
-      void writeSteps($, flow.id, task).catch(() => null)
-    }
-    if (text && takeQueued(text)) await fresh(text)
-    else if (last?.status !== 'running') {
-      const goalAfter = s.goal && (!last || s.goal.at > (last.endedAt ?? last.startedAt))
-      if (goalAfter) await fresh(`Goal: ${s.goal!.text}`)
-      else if (!carried) await fresh(text)
-      else if (last) await beginTurn(resumeFlow($, now))
-    }
-    // The working tree as it is before Claude's first tool call, to undo this turn by; the flow is kept for its end,
-    // which may run after the next turn has opened another
-    const turnFlow = (await look($)).flows.at(-1)?.id ?? ''
-    turnOpened(e.turnId, turnFlow)
-    await snapTurn($, turnFlow, 'before').catch(() => null)
+    await turnStarts($, e.text, e.turnId, carried)
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -257,7 +223,7 @@ export const register: Register = (on, options) => {
     return r
   }).catch(async ($, e, next) => {
     // Whatever failed, the main turn is over: the band and the timers must not think it still runs
-    if (!e.agentId) await set($, { isWorking: false, waiting: '' }).catch(() => null)
+    if (!e.agentId) await turnEndFailed($)
     return next(e)
   })
 

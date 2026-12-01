@@ -2,8 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import type { Flow, Ph } from '../types'
 import { register } from '../hooks/register'
-import { queuePrompt, takeQueued, carryOnNext, takeCarryOn, turnOpened, turnEnded } from '../hooks/flows/flows-io'
-import { patchFlow, reachStep, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, noTurns, beginTurn, openTurn, dropTurn, endTurn, changesOf } from '../hooks/flows/flows'
+import { queuePrompt, takeQueued, carryOnNext, takeCarryOn, turnOpened, turnEnded, turnEdited, resetTurns } from '../hooks/flows/turns'
+import { beginning } from '../hooks/flows/flow-hooks'
+import { patchFlow, reachStep, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, noTurns, beginTurn, startedTurn, openTurn, dropTurn, endTurn, changesOf } from '../hooks/flows/flows'
 
 const flow = (id: string, status: Flow['status'], more: Partial<Flow> = {}): Flow => ({ id, task: id, startedAt: 1, status, reached: ['Understand'], ops: 0, add: 0, del: 0, decisions: 0, commit: '', costAt: 0, ...more })
 const ph = (flows: Flow[], more: Record<string, unknown> = {}) => ({ flows, task: '', turnStart: 0, isWorking: false, activity: '', reached: [] as string[], cost: 0, ...more }) as unknown as Ph
@@ -64,14 +65,14 @@ test('endedFlow closes the flow it names, even after the next flow began', async
 // begin, carry, drop and end, with turn ids interleaved
 test('the turn lifecycle pairs each turn with its own flow', async () => {
   let t = noTurns()
-  t = beginTurn(t, [ch('x.ts')])
+  t = startedTurn(beginTurn(t), [ch('x.ts')])
   expect([t.atStart, t.changed]).toEqual([changesOf([ch('x.ts')]), false])
   t = openTurn(t, 't1', 'f1')
   t = { ...t, changed: true }
   // a drop leaves nothing to compare, and an end with no figures of this turn's own
   expect(dropTurn(t).atStart).toBeNull()
   // t2 begins before t1 ends
-  t = openTurn(beginTurn(t, [ch('y.ts')]), 't2', 'f2')
+  t = openTurn(startedTurn(beginTurn(t), [ch('y.ts')]), 't2', 'f2')
   const [afterEnd, mine] = endTurn(t, 't1')
   expect(mine.flow).toBe('f1')
   expect(afterEnd.cur).toBe('f2')
@@ -97,4 +98,17 @@ test('a fresh registration starts with none of the last one\'s queued prompts, c
   expect(takeQueued('typed over a turn that never started')).toBe(false)
   expect(takeCarryOn()).toBe(false)
   expect(turnEnded('t-old').flow).toBeFalsy()
+})
+
+// An edit that lands while a turn's flow is still opening (the repo is read first) counts for that turn: beginning a
+// turn clears `changed` before the await, so the edit is not lost to a clear that comes after it
+test('an edit that lands while the flow opens still counts for the turn', async () => {
+  resetTurns()
+  let open: (f: { changes: never[] }) => void = () => {}
+  const turn = beginning(new Promise<{ changes: never[] }>(r => (open = r)))
+  turnEdited()
+  open({ changes: [] })
+  await turn
+  turnOpened('t1', 'f1')
+  expect(turnEnded('t1').changed).toBe(true)
 })
