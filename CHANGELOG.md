@@ -5,6 +5,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Every git call now goes through one runner with a timeout, so none can hang a turn: a git command by the Git tab 10 minutes (a push or pull over a slow link), `git init` 30 seconds (it ran without a limit), finding the repository 10 seconds, the project's file list 60 seconds, and a found repository's branch and changes 30 seconds. The runner never throws; a git that cannot start answers as a failed command.
+
 ## [0.16.0] - 2026-12-01
 
 ### Added

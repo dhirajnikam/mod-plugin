@@ -1,7 +1,7 @@
 import type { Agent } from '../../types'
 import type { $ } from '../core/core'
 import { look, set, toast } from '../core/core'
-import { gitRun, repoRoot } from '../core/repos'
+import { repoRun, repoRoot } from '../core/repos'
 import { firstLine, plural, slashed } from '../core/text'
 import { refreshRepo } from '../git/git'
 import { snapshot } from '../git/turns'
@@ -11,7 +11,7 @@ import { WORKTREE_COMMANDS, worktreeFor, worktreeRef, fillArgs, parseStat, C_LOC
 // An agent's own worktree, made before it starts: from HEAD, under the git folder, on a branch of its own. Why not,
 // when it cannot be made (no commit yet, the add refused), so the agent runs in your tree instead
 async function makeWorktree($: $, id: string): Promise<{ path: string; branch: string; base: string } | { error: string }> {
-  const run = await gitRun($)
+  const run = await repoRun($)
   const root = (await repoRoot($)) || '.'
   const head = await run(WORKTREE_COMMANDS.head, {})
   if (head.exitCode !== 0 || !head.stdout.trim()) return { error: 'the repository has no commit yet' }
@@ -38,9 +38,9 @@ export async function measureWorktree($: $, agentId: string) {
     return null
   }
   if (!w || w.removed || !w.path) return null
-  const snap = await snapshot(worktreeRef(w.path), await gitRun($, w.path))
+  const snap = await snapshot(worktreeRef(w.path), await repoRun($, w.path))
   if (!snap.commit) return null
-  const run = await gitRun($)
+  const run = await repoRun($)
   const st = parseStat((await run(fillArgs(WORKTREE_COMMANDS.stat, { base: w.base, snap: snap.commit }), {})).stdout)
   await set($, s => ({ agents: s.agents.map(a => (a.id === agentId && a.worktree ? { ...a, worktree: { ...a.worktree, snap: snap.commit, files: st.files, add: st.add, del: st.del } } : a)) }))
   return { snap: snap.commit, ...st }
@@ -57,7 +57,7 @@ export async function bringBack($: $, agentId: string) {
   const m = (await measureWorktree($, agentId)) ?? (w.snap && w.files ? { snap: w.snap, files: w.files, add: w.add ?? 0, del: w.del ?? 0 } : null)
   if (!m) return toast($, 'Not brought back: its worktree could not be read')
   if (!m.files.length) return toast($, 'Nothing to bring back: the agent changed no files')
-  const run = await gitRun($)
+  const run = await repoRun($)
   const patch = (await run(fillArgs(WORKTREE_COMMANDS.diff, { base: w.base, snap: m.snap }), {})).stdout
   const check = await run(WORKTREE_COMMANDS.check, C_LOCALE, patch)
   if (check.exitCode !== 0) {
@@ -77,7 +77,7 @@ export async function removeWorktree($: $, agentId: string) {
   const w = ag?.worktree
   if (!w || w.removed) return
   if (ag.status === 'running') return toast($, 'Not removed: the agent is still working in it')
-  const run = await gitRun($)
+  const run = await repoRun($)
   const r = await run(fillArgs(WORKTREE_COMMANDS.remove, { path: w.path }), {})
   if (r.exitCode !== 0) {
     // Deleted by hand already: git's record of it is pruned, and once git lists it no more it counts as removed
@@ -91,20 +91,20 @@ export async function removeWorktree($: $, agentId: string) {
 // A worktree made for a start that never happened: removed, and its branch with it. `branch -d` refuses a branch with a
 // commit of its own, so nothing anyone made is lost
 async function dropWorktree($: $, w: { path: string; branch: string }) {
-  const run = await gitRun($)
+  const run = await repoRun($)
   await run(fillArgs(WORKTREE_COMMANDS.remove, { path: w.path }), {})
   await run(fillArgs(WORKTREE_COMMANDS.dropBranch, { branch: w.branch }), {})
 }
 // The worktrees git knows of, with their branches (`git worktree list --porcelain`), paths with forward slashes and no
 // slash at the end
 async function listWorktrees($: $): Promise<{ path: string; branch: string; head: string }[]> {
-  const run = await gitRun($)
+  const run = await repoRun($)
   const out = (await run(WORKTREE_COMMANDS.list, {})).stdout
   return out.split(/\n\n+/).map(b => ({ path: slashed(b.match(/^worktree (.+)$/m)?.[1] ?? ''), branch: (b.match(/^branch refs\/heads\/(.+)$/m)?.[1] ?? ''), head: b.match(/^HEAD (\w+)$/m)?.[1] ?? '' })).filter(w => w.path)
 }
 // Before an isolated twin starts: the commit it starts from, and the worktrees there already, to tell its own from them
 async function beforeIsolated($: $): Promise<{ base: string; before: string[] } | null> {
-  const run = await gitRun($)
+  const run = await repoRun($)
   const head = (await run(WORKTREE_COMMANDS.head, {})).stdout.trim()
   if (!head) return null
   return { base: head, before: (await listWorktrees($)).map(w => w.path) }

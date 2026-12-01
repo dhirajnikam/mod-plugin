@@ -23,7 +23,7 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
   codebase, the feature map, the codebase guide), `rules/` (the Rules tab's files), `tickets/` (Jira and Notion
   through their MCP servers), `pane/` (the side pane, its header
   and the table of tabs), `ui/` (the pieces the tabs share) and `chat/` (the drawings around the chat). Beside
-  `register.tsx` sit `commands.ts` (the `/cockpit` command), `acts.ts` (the actions callable by name) and `turn-io.ts`
+  `register.tsx` sit `commands.ts` (the `/cockpit` command), `acts.ts` (the actions callable by name), `live.ts` (the live-figure timers) and `turn-io.ts`
   (a turn's start and end, which reach every feature). Where a feature has the pair, `x.ts` is its pure logic and
   `x-io.ts` its engine I/O; `x-tab.tsx` is its tab. `core/` imports
   nothing outside itself, and there are no import cycles.
@@ -43,7 +43,7 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
 `register.tsx` registers the hooks in the order the engine runs them for one event. A feature that owns whole hooks
 exports a `hooks(on)`-style function that it calls at that place: `drawings` and `fullPane` (the `ui.render` hooks),
 `goal` (`flows/goal.ts`), `noVerdictHooks` (`core/no-verdict.ts`) and `ticketsConnect` (`tickets/tickets-io.ts`). The
-live-figure timers are `liveTimers` in `pane/live.ts`, and the `/cockpit` command's work is in `commands.ts`. Module
+live-figure timers are `liveTimers` in `live.ts`, and the `/cockpit` command's work is in `commands.ts`. Module
 state of a feature is reset at the top of `register()`. `acts.ts` stays a `switch`: the engine accepts `$` only as the
 argument of a call to a named function, so a lookup table cannot dispatch it.
 

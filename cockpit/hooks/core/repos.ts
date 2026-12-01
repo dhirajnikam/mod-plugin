@@ -10,7 +10,7 @@ export async function repoInfo($: $) {
   if (repos.length < 2) return
   const info = await Promise.all(
     repos.map(async r => {
-      const o = await $.process.run(['git', 'status', '--porcelain=v1', '-b'], { cwd: r.dir }).catch(() => ({ exitCode: 1, stdout: '' }))
+      const o = await (await gitRun($, r.dir))(['git', 'status', '--porcelain=v1', '-b'], {})
       const [head = '', ...rest] = o.stdout.split('\n')
       return { ...r, branch: branchOf(head), changed: rest.filter(Boolean).length }
     }),
@@ -48,7 +48,8 @@ export async function repoRoot($: $) {
   let k = roots.get(cwd)
   const fresh = k === undefined
   if (k === undefined) {
-    const r = await $.process.run(['git', 'rev-parse', '--show-toplevel']).catch(() => ({ exitCode: 1, stdout: '', stderr: '' }))
+    // cwd '': the session's folder, with no discovery (this is the discovery), and a short timeout so it cannot hang
+    const r = await (await gitRun($, '', 10_000))(['git', 'rev-parse', '--show-toplevel'], {})
     const inRepo = r.exitCode === 0 && /^([A-Za-z]:)?[\\/]/.test(r.stdout.trim())
     const top = inRepo ? r.stdout.trim() : cwd
     // The repos under it: a folder of repos, or a repository that holds others, itself first
@@ -74,12 +75,18 @@ export async function repoRoot($: $) {
 // process answers. Production runs it with gitRun(); the tests answer it with a fake
 export type Run = (argv: string[], env: Record<string, string>, stdin?: string) => Promise<{ exitCode: number; stdout: string; stderr?: string }>
 
-// Runs git in the repository's top folder, or in `cwd` (an agent's worktree). It never throws: a git that cannot start
+// Runs git in the repository's top folder, or in `cwd` (an agent's worktree; '' is the session's folder, and skips
+// finding the repository, which repoRoot itself needs). It never throws: a git that cannot start
 // or outlives the timeout answers as a failed command, exit 1
 // ponytail: 30 s a command, so a git that hangs (a lock, a huge add) fails a snapshot instead of holding every turn
 export async function gitRun($: $, cwd?: string, timeoutMs = 30_000): Promise<Run> {
   cwd ??= await repoRoot($)
   return (argv, env, stdin) => $.process.run(argv, { ...(cwd ? { cwd } : {}), env, timeoutMs, ...(stdin !== undefined ? { stdin } : {}) }).catch(e => ({ exitCode: 1, stdout: '', stderr: String(e) }))
+}
+// gitRun in the repository's top folder, or '.' when there is none: for the snapshots and worktrees, which ran there
+// before (the session's folder under another name, and a plan that fails in it rather than runs somewhere else)
+export async function repoRun($: $, cwd?: string) {
+  return gitRun($, cwd ?? ((await repoRoot($)) || '.'))
 }
 // One git command in the repository
 export async function git($: $, args: string[]) {

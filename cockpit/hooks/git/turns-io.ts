@@ -1,7 +1,7 @@
 import type { $ } from '../core/core'
 import { set, toast } from '../core/core'
 import { onFlow } from '../flows/flows-io'
-import { gitRun } from '../core/repos'
+import { repoRun } from '../core/repos'
 import { refreshRepo } from './git'
 import { turnRef, snapshot, undoTurn, pruneTurns } from './turns'
 
@@ -18,7 +18,7 @@ export async function snapTurn($: $, flowId: string | undefined, which: 'before'
 }
 async function snapTurnNow($: $, flowId: string | undefined, which: 'before' | 'after') {
   if (!flowId) return
-  const run = await gitRun($)
+  const run = await repoRun($)
   const ref = turnRef(flowId, which)
   if (which === 'before' && (await run(['git', 'rev-parse', '--verify', '-q', ref], {})).exitCode === 0) return
   // Outside a repository the plan's first git command fails, and no snapshot is made
@@ -32,7 +32,7 @@ async function snapTurnNow($: $, flowId: string | undefined, which: 'before' | '
 // since it ended; the tree as it was just before is kept under its undone ref
 export async function undoFlow($: $, flowId: string) {
   await set($, st => ({ ui: { ...st.ui, undoAsk: '' } }))
-  const run = await gitRun($)
+  const run = await repoRun($)
   // In the snapshots' queue: the undo's own snapshot shares their temporary index
   const mine = snapping.then(() => undoTurn(turnRef(flowId, 'before'), turnRef(flowId, 'after'), turnRef(flowId, 'undone'), run))
   snapping = mine.catch(() => null)

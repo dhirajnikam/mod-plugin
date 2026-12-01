@@ -5,8 +5,7 @@ import { cockpitDir, git } from '../core/repos'
 import { slug } from '../core/text'
 import { judge, openDecision, reasonsFor, parseOptions, judgeNext, decideSplit } from './decisions'
 import { tally } from './judges'
-import { judgesAct } from '../core/modes'
-import { freeRun, haltFor, nextCycle, onStall, onRepeatedClaim } from './policy'
+import { freeRun, haltFor, nextCycle, onStall, onRepeatedClaim, mayResume, mayStartProductOwner } from './policy'
 
 // The autopilot, in two roles. Task: Claude works on one goal, cycle after cycle, each cycle a turn Cockpit sends, until
 // the judges agree it is achieved. Product owner: each round it studies the product and where its field is going,
@@ -110,7 +109,7 @@ export async function keepLease($: $, release = false) {
 export async function resumeSavedRun($: $) {
   const s = await look($)
   const dir = await cockpitDir($)
-  if (s.mode !== 'full' || s.autopilot?.status === 'running' || !dir) return
+  if (!mayResume(s.mode) || s.autopilot?.status === 'running' || !dir) return
   const run = await $.fs.read(`${dir}/autopilot.json`).then(t => JSON.parse(String(t)) as SavedRun).catch(() => null)
   const now = await $.clock.now()
   if (!run?.ap || run.ap.status !== 'running' || !run.free || !freeRun(s, run.ap) || run.session === (s.sessionAt ?? 0) || now - run.savedAt < LEASE_MS) return
@@ -128,7 +127,7 @@ export async function startAutopilot($: $, goal: string, budget = 0, hours = 0, 
   const s = await look($)
   // The product owner's choices are the judges': in Ask me or Off they would be yours, which it never asks for. A
   // refusal is toasted and returned
-  const no = s.autopilot?.status === 'running' ? 'The autopilot is already running: stop it first' : role === 'product' && !judgesAct(s.mode) ? 'The product owner needs the judges to decide: switch to Auto or Full with /cockpit mode auto' : ''
+  const no = s.autopilot?.status === 'running' ? 'The autopilot is already running: stop it first' : role === 'product' && !mayStartProductOwner(s.mode) ? 'The product owner needs the judges to decide: switch to Auto or Full with /cockpit mode auto' : ''
   if (no) return (await toast($, no), no)
   const at = await $.clock.now()
   const product = role === 'product'

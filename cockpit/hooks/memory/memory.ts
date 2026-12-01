@@ -204,10 +204,6 @@ const wordsOf = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase
 // file names or exports) and the ones worked on lately, the strongest first, each with its page and its files' paths.
 // Empty when nothing comes to mind. recent: paths of the files read or changed lately
 // ponytail: word overlap, not meaning; a feature named in other words is not recalled, the map in the prompt still is
-// What a prompt brings to mind, to go beside it so Claude checks those features first
-export function cueFor(m: Ph['memory'], ops: Ph['ops'], prompt: string) {
-  return Object.keys(m.files).length ? recall(m.files, m.features ?? [], m.facts ?? {}, prompt, ops.slice(-30).map(o => memoryKey(m.files, o.path)).filter(Boolean)) : ''
-}
 export function recall(files: Files, named: Named[], facts: Record<string, { exports: string[] }>, prompt: string, recent: string[] = [], n = 3) {
   const cue = new Set(wordsOf(prompt).filter(w => !STOP.has(w)))
   const fs = features(files, named)
@@ -235,6 +231,11 @@ export function recall(files: Files, named: Named[], facts: Record<string, { exp
     `Cockpit's memory recalls these parts of the codebase for this prompt. Check them first: open the page, then the files it names.`,
     ...scored.map(({ f, slug }) => `- ${f.name} (.cockpit/memory/${slug}.md): ${f.files.slice(0, 6).join(', ')}${f.files.length > 6 ? ', …' : ''}${f.usedBy.length ? `; used by ${f.usedBy.slice(0, 4).join(', ')}` : ''}`),
   ].join('\n')
+}
+
+// What a prompt brings to mind, to go beside it so Claude checks those features first
+export function cueFor(m: Ph['memory'], ops: Ph['ops'], prompt: string) {
+  return Object.keys(m.files).length ? recall(m.files, m.features ?? [], m.facts ?? {}, prompt, ops.slice(-30).map(o => memoryKey(m.files, o.path)).filter(Boolean)) : ''
 }
 
 // The named features kept up with the files as they are now, so a file that comes or goes needs no model to name them
