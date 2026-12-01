@@ -1,12 +1,11 @@
 
-import type { Agent, Decision, SessionSpend } from '../../types'
+import type { Agent, Decision } from '../../types'
 import { progress, FLOWS, planProgress, progressOf, stepNo, autopilotWords } from '../flows/flows'
 import { verifyState, similarRuns, recallOf, expertGlyph, passedOf } from '../core/experts'
 import { ctxShades, ctxLevel, ctxColor } from '../core/theme'
 import { INITIAL } from '../core/state'
 import { STATUS_WORD } from '../agents/agents-view'
 import { set, setUi, inBackground } from '../core/core'
-import { sessionsNow, spendByDay, budgetLevel, todaySpend, costliest, dayOf } from '../core/spend'
 import { tally, SEAT_NAMES, seatShort } from '../judges/judges'
 import { stopAutopilot, resumeAutopilot } from '../judges/autopilot'
 import { fmt, kTok, plural } from '../core/text'
@@ -15,7 +14,6 @@ import { pickFlow } from '../flows/flows-io'
 import { stepWords } from '../flows/tools'
 import { turnRef } from '../git/turns'
 import { undoFlow } from '../git/turns-io'
-import { setBudget } from '../core/notify'
 import { compactNow, clearNow } from '../core/session'
 import type { $ } from '../core/core'
 import type { V } from '../ui/shared'
@@ -29,7 +27,7 @@ import type { Neuron } from '../ui/svg'
 import { modeOf, MODES } from '../core/modes'
 
 export function Overview($: $, v: V) {
-  const { Box, Button, Input, Text, Svg } = v.ui
+  const { Box, Button, Text, Svg } = v.ui
   const { s, t, w } = v
   const p = progress(s)
   const cur = s.flows[s.flows.length - 1]
@@ -56,11 +54,6 @@ export function Overview($: $, v: V) {
     <Fold v={v} id={`fold-${k}`} open={isOpen(k)} label={label} {...(n !== undefined ? { n } : {})} onPress={() => toggle(k)} />
   )
   const ctxCol = ctxColor(t, s.ctx.pct, t.dim)
-  const sessions: SessionSpend[] = sessionsNow(s, v.now)
-  const days = spendByDay(sessions, v.now, 14)
-  const peak = Math.max(0.01, ...days.map(d => d.usd))
-  const spent = days.reduce((a, d) => a + d.usd, 0)
-  const level = budgetLevel(todaySpend(sessions, v.now), s.dailyBudget)
   const running = s.agents.filter(a => a.status === 'running').length
   const pr = s.repo.pr
   const step = stepNo(p)
@@ -69,7 +62,7 @@ export function Overview($: $, v: V) {
     s.isWorking ? s.activity : s.flows.length ? 'Idle' : 'Ready',
     step ? `step ${step.n} of ${step.of}` : '',
     running > 0 ? `${plural(running, 'agent')} running` : '',
-    `$${todaySpend(sessions, v.now).toFixed(2)} today`,
+    `$${s.cost.toFixed(2)} this session`,
   ].filter(Boolean).join(' · ')
   const approachLine = (d: Decision) => {
     const tl = tally(d)
@@ -431,45 +424,11 @@ export function Overview($: $, v: V) {
           {!isOpen('flows') && flows.length > 3 && <Text color={t.faint} size="footnote">{`+ ${flows.length - 3} earlier`}</Text>}
         </Box>
       )}
-      {(s.past.length > 0 || sessions.length > 0) && (
+      {s.past.length > 0 && (
         <Box flexDirection="column">
           <Box justifyContent="space-between" flexWrap="wrap" columnGap={sp(v, 1)}>
             <Section k="past" label="Earlier sessions" n={s.past.length} />
-            {spent > 0 && <Text color={t.faint} size="footnote">{`≈ $${spent.toFixed(2)} in 14 days`}</Text>}
           </Box>
-          {isOpen('past') && sessions.length > 0 && (
-            <Box flexDirection="column">
-              <Text color={t.dim} size="footnote" wrap="wrap">{spent > 0 ? `Spend, last 14 days ≈ $${spent.toFixed(2)} (estimates)` : 'Nothing spent in the last 14 days'}</Text>
-              {days.map(d => (
-                <Box key={`spend-${d.day}`} columnGap={sp(v, 1)}>
-                  <Text color={t.faint} size="footnote" mono>{d.day.slice(5)}</Text>
-                  <Box flexGrow={1} flexShrink={1}>
-                    <Text color={d.usd ? t.accent : t.faint} size="footnote" mono wrap="truncate-end">{d.usd ? '█'.repeat(Math.max(1, Math.round((d.usd / peak) * 20))) : '·'}</Text>
-                  </Box>
-                  <Text color={t.dim} size="footnote" mono>{d.usd ? `$${d.usd.toFixed(2)}` : ''}</Text>
-                </Box>
-              ))}
-              <Box columnGap={sp(v, 1)} flexWrap="wrap" alignItems="center">
-                <Input key="budget-input" label="Daily budget ($)" placeholder="none" value={s.ui.budgetText ?? (s.dailyBudget ? String(s.dailyBudget) : '')} submitLabel="set" onInput={(val: string) => setUi($, { budgetText: val })} onSubmit={(val: string) => setBudget($, val)} />
-                {s.dailyBudget ? (
-                  <Text color={level === 'over' ? t.bad : level === 'near' ? t.busy : t.dim} size="footnote">{`$${todaySpend(sessions, v.now).toFixed(2)} of $${s.dailyBudget.toFixed(2)} today`}</Text>
-                ) : null}
-                {s.dailyBudget ? (
-                  <Button key="budget-clear" plain onPress={() => set($, st => ({ dailyBudget: undefined, ui: { ...st.ui, budgetText: '' } }))}>
-                    <Text color={t.dim} size="footnote">Clear</Text>
-                  </Button>
-                ) : null}
-              </Box>
-              <Text color={t.faint} size="footnote" wrap="wrap">It warns at 80% and 100%, once each a day; nothing is ever stopped.</Text>
-              <Text color={t.dim} size="footnote">Costliest sessions</Text>
-              {costliest(sessions, 5).map(x => (
-                <Box key={`dear-${x.id}`} columnGap={sp(v, 1)} justifyContent="space-between">
-                  <Text color={t.text} size="footnote" wrap="truncate-end">{`${dayOf(x.startedAt).slice(5)} · ${fmt(x.endedAt - x.startedAt)} · ${plural(x.turns, 'turn')}`}</Text>
-                  <Text color={t.accent} size="footnote" mono>{`$${x.usd.toFixed(2)}`}</Text>
-                </Box>
-              ))}
-            </Box>
-          )}
           {isOpen('past') && s.past.slice(-8).reverse().map(f => (
             <Box key={`pf-${f.id}`} columnGap={sp(v, 1)}>
               <Text color={f.status === 'done' ? t.ok : t.bad}>{f.status === 'done' ? '✓' : '✗'}</Text>

@@ -2,7 +2,6 @@ import { expect, test } from 'claude-code/testing'
 import { openMore, posix, deskPane as pane } from './more'
 import { agentGraph } from '../hooks/agents/agents-view'
 import { agentName, parseReport, reportPart, recallOf } from '../hooks/core/experts'
-import { standingWarning } from '../hooks/core/spend'
 import { nJ, SEATS, SEAT_NAMES } from '../hooks/judges/judges'
 import { resolveMemory } from '../hooks/rules/rules'
 
@@ -103,23 +102,25 @@ test('an agent is named the same however Cockpit learned of it, and a row keeps 
   expect([agentName('cockpit:planner', 'plan it'), agentName('cockpit:api-guard'), agentName('Explore', 'scan the repo'), agentName('general-purpose'), agentName('other:helper')]).toEqual(['Planner', 'Api Guard', 'scan the repo', 'Agent', 'other:helper'])
   let id = 'x1'
   const list = [{ id: 'x1', description: '', type: 'general-purpose', status: 'running' }]
-  const log = stand(on, { id: () => id })
+  stand(on, { id: () => id })
   on('agent.list', async () => ({ value: list }) as never)
   // Found in the engine's list with no description: the Agent, as one started from the form is
   await $.command.run({ command: 'cockpit', args: 'tab agents' } as never)
   await finish($, 'x1', 'REPORT: docs written')
-  expect(log.notices.at(-1)?.title).toBe('Agent finished')
   // A spawn event for a row that is already there (it can come after the start that made the row) renames nothing
   id = 'x2'
   await $.agent.spawn(spawnEvent('Explore', 'scan the repo') as never)
   await $.agent.spawn(spawnEvent('Explore', 'other words') as never)
   await finish($, 'x2', 'REPORT: scanned')
-  expect(log.notices.at(-1)?.title).toBe('scan the repo finished')
   // An expert's spawn event with no description: named as the expert, as the New agent form names its start
   id = 'x3'
   await $.agent.spawn(spawnEvent('cockpit:planner', '') as never)
   await finish($, 'x3', 'REPORT: three steps')
-  expect(log.notices.at(-1)).toEqual({ title: 'Planner finished', text: 'three steps' })
+  const ui = await $.ui.mount(pane as never)
+  await openMore(ui)
+  const drawn = JSON.stringify(await ui.drawn())
+  for (const name of ['Agent', 'scan the repo', 'Planner']) expect(drawn).toContain(name)
+  await ui.unmount()
 })
 
 // Fix 2
@@ -153,15 +154,6 @@ test('a report is read one way everywhere: the last REPORT line counts, and a re
   expect(reportPart(parseReport('HANDOFF: look at auth'), 'REPORT')).toBe('')
   expect(recallOf({ report: parseReport('HANDOFF: look at auth'), cases: [{ n: 'a', st: 'pass' }] } as never)).toBe('1/1 cases passed')
   expect(reportPart('it mentions REPORT: mid-line', 'REPORT')).toBe('')
-  // The finish notice reads it the same way: an answer that only mentions REPORT: is told by its first line
-  const log = stand(on)
-  await $.agent.spawn(spawnEvent('Explore', 'look around') as never)
-  await finish($, 'ag1', 'There is no REPORT: line in this answer\nall fine')
-  expect(log.notices.at(-1)).toEqual({ title: 'look around finished', text: 'There is no REPORT: line in this answer' })
-  // And one with only a HANDOFF says it is done, not "REPORT: —"
-  await $.agent.spawn(spawnEvent('Explore', 'look again') as never)
-  await finish($, 'ag2', 'HANDOFF: look at auth')
-  expect(log.notices.at(-1)).toEqual({ title: 'look again finished', text: 'done' })
 })
 
 // Fix 4
@@ -218,27 +210,12 @@ test('the judges\' seats are one table: each judge is asked from its seat\'s poi
 })
 
 // Fix 7
-test('which budget warning stands is one rule, for saving the settings and for warning', { timeoutMs: 20_000 }, async ($, on) => {
-  const near = { day: '2026-11-09', level: 'near' as const, budget: 10 }
-  const over = { ...near, level: 'over' as const }
-  // Another session's warning stands when it is for a later day, or for today and this budget at this level or above
-  expect(standingWarning(over, near)).toBe(over)
-  expect(standingWarning(near, near)).toBe(near)
-  expect(standingWarning({ ...near, day: '2026-11-10' }, over)).toEqual({ ...near, day: '2026-11-10' })
-  expect(standingWarning(over, undefined)).toBe(over)
-  // Ours stands when it is higher, for a later day, or for a different budget (a changed budget warns again)
-  expect(standingWarning(near, over)).toBe(over)
-  expect(standingWarning({ ...over, day: '2026-11-08' }, near)).toBe(near)
-  expect(standingWarning({ ...over, budget: 20 }, near)).toBe(near)
-  // What is in the store is taken only if it is a warning
-  expect(standingWarning('x', near)).toBe(near)
-  expect(standingWarning({ day: '2026-11-09', level: 'loud' }, undefined)).toBe(undefined)
-  // Saving a setting never writes back what a hand-edited store held in a warning's place
-  const log = stand(on, { prefs: { budgetWarned: 'x' } })
+test('saving a setting never writes back what a hand-edited store held in a setting\'s place', { timeoutMs: 20_000 }, async ($, on) => {
+  const log = stand(on, { prefs: { theme: 'x' } })
   await $.command.run({ command: 'cockpit', args: 'focus on' } as never)
   await $.command.run({ command: 'cockpit', args: 'focus off' } as never)
   expect(log.saved.length).toBeGreaterThan(0)
-  expect(log.saved.every(p => p.budgetWarned === undefined)).toBe(true)
+  expect(log.saved.every(p => p.theme === undefined)).toBe(true)
 })
 
 // Fix 9

@@ -250,11 +250,7 @@ export type Ph = {
   flows: Flow[]
   // Earlier sessions' flows and agent runs, read from the repository's .cockpit/history.json
   past: Flow[]
-  // What earlier sessions spent, from history.json; and when this one started (session.usage), to record its own
-  pastSessions?: SessionSpend[]
-  // A daily budget in dollars (absent: none), and the last day and level it warned at, so each warns once a day
-  dailyBudget?: number
-  budgetWarned?: { day: string; level: 'near' | 'over'; budget?: number }
+  // When this session started (session.usage)
   sessionAt?: number
   pastAgents: Agent[]
   // Runs you cleared from the list (the engine still lists them, so a sync must not bring them back), and when: a team
@@ -290,8 +286,6 @@ export type Ph = {
   testAgents: boolean
   // Choose each expert's model and effort from the task (hooks/pick.ts); off: the agent's own defaults
   chooseModel: boolean
-  // Tell me when work is done: a notice for each finish while the pane is not watched (absent: on)
-  notifyDone?: boolean
   agents: Agent[]
   pipeline: Pipeline | null
   // What Cockpit is starting right now, for its agent.spawn hook to name the record by
@@ -336,8 +330,6 @@ export type Ph = {
     wtAsk?: string
     // The earlier flow whose Undo this turn is waiting for Undo? / Keep
     undoAsk?: string
-    // What is typed into the daily budget field
-    budgetText?: string
     guideText?: string
     // The commit opened in the graph, and what git show said of it
     openCommit: string
@@ -424,4 +416,3 @@ export interface PrStatus {
 
 // A session's spend as Claude Code reports it: its start and last saved time, its dollars (as /cost totals them), its
 // context tokens at its last turn (no running token total is reported) and its turns
-export type SessionSpend = { id: string; startedAt: number; endedAt: number; usd: number; tokens: number; turns: number }

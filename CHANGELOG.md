@@ -8,6 +8,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Removed
 - The product owner role (`/cockpit product`, its scout phase, goals set aside and the Agents tab's role switch): the autopilot is now the task alone.
 - Full mode's resume across sessions (the lease and `.cockpit/autopilot.json`): a Full run now ends with its session.
+- `/cockpit restructure` and the Activity tab's Structure section (Propose a structure). Claude can still be asked to
+  propose a layout in a plain prompt.
+- Done notices: the "Tell me when work is done" setting and every notice for a finished turn, agent, pipeline,
+  autopilot cycle and CI run. Claude Code's own notifications replace them.
+- The daily budget and the spend by day: the "Daily budget ($)" setting and its 80% and 100% warnings, the band's
+  "$x of $y today", and the Overview's spend bars and costliest sessions. The session's own cost still shows. Each
+  session no longer saves its spend in `.cockpit/history.json`; old stored settings and records are ignored.
+- The `agents` count of the model and effort pick, which was recorded and never used.
 
 ### Fixed
 - The Rules tab no longer writes over a change made since it read the file: every write reads the file again first; a JSON file (settings, `.mcp.json`) gets the one change applied again to the fresh content, and `CLAUDE.md` or a `SKILL.md` that changed is left as it is, with a toast.

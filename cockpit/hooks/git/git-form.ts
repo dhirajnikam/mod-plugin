@@ -113,9 +113,6 @@ export function parsePr(view: string, checks: string): PrStatus | null {
   }
   return { number: v.number, title: plain(v.title), url: plain(v.url), state: (['OPEN', 'CLOSED', 'MERGED'].includes(v.state) ? v.state : 'OPEN'), review, checks: c }
 }
-// The key a finished run's notice is told under, once: the PR, which of its runs, and how it ended. Nothing in it
-// changes between two reads of the same finished run
-export const ciKey = (branch: string, number: number, run: number, passed: boolean) => `ci:${branch}#${number}:${run}:${passed ? 'passed' : 'failed'}`
 // The base branch: the one you picked, else the repository's (origin's HEAD, else the first of BASE_BRANCHES it has), else none. A
 // saved base that is only the branch you are on, with no real base around, is what an earlier version guessed; it is
 // let go, or that branch's pull request would never be read

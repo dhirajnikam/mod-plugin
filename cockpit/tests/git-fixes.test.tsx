@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { openMore } from './more'
-import { inferType, ciKey } from '../hooks/git/git-form'
+import { inferType } from '../hooks/git/git-form'
 
 // The Git fixes, each driven the way it is met: the commit type from the files, the base branch, gh pr create, the
 // project listing kept out of every git refresh, and the pull request's notices and give-up count
@@ -8,7 +8,6 @@ const sleep = (ms: number) => new Promise(res => (globalThis as any).setTimeout(
 const PANE = { plugin: 'cockpit', surface: 'desktop', component: 'Pane', requestId: 'cockpit', props: { title: 'Cockpit', isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 60 }, view: {} } }
 const VIEW = '{"number":7,"title":"Add x","url":"https://github.com/o/r/pull/7","state":"OPEN","isDraft":false,"reviewDecision":""}'
 const PENDING = '[{"name":"test","bucket":"pending"}]'
-const PASSED = '[{"name":"test","bucket":"pass"}]'
 type Out = { exitCode: number; stdout: string; stderr?: string }
 type Ran = { cmd: string; cwd?: string; env?: Record<string, string> }
 
@@ -127,30 +126,6 @@ test('a git refresh does not list the project; opening the Activity tab does, fr
   await openMore(ui)
   expect(JSON.stringify(await ui.drawn())).toContain('3 files')
   await ui.unmount()
-})
-
-test('a finished run\'s notice key names the pull request, its run and the result, and nothing that changes between reads; two runs ending alike are each told once', { timeoutMs: 20_000 }, async ($, on) => {
-  expect(ciKey('feat/x', 7, 1, true)).toBe('ci:feat/x#7:1:passed')
-  expect(ciKey('feat/x', 7, 1, false)).not.toBe(ciKey('feat/x', 7, 1, true))
-  expect(ciKey('feat/x', 7, 2, true)).not.toBe(ciKey('feat/x', 7, 1, true))
-  const ran: Ran[] = []
-  const notices: string[] = []
-  let checks = PENDING
-  let now = 1_000_000
-  stand(on, { ran, notices, now: () => (now += 1000), reply: cmd => (cmd.startsWith('git status') ? { exitCode: 0, stdout: '## feat/x\0' } : cmd.startsWith('git branch') ? { exitCode: 0, stdout: 'main\nfeat/x\n' } : cmd.startsWith('gh pr view') ? { exitCode: 0, stdout: VIEW } : cmd.startsWith('gh pr checks') ? { exitCode: checks === PENDING ? 8 : 0, stdout: checks } : undefined) })
-  await gitTab($)
-  checks = PASSED
-  await gitTab($)
-  expect(notices).toEqual(['CI passed on #7'])
-  // The finished run read again: nothing more
-  await gitTab($)
-  expect(notices.length).toBe(1)
-  // A new push: its run, ending the same way, is told too
-  checks = PENDING
-  await gitTab($)
-  checks = PASSED
-  await gitTab($)
-  expect(notices).toEqual(['CI passed on #7', 'CI passed on #7'])
 })
 
 test('answers gh could not give that a newer read has overtaken do not count toward giving up: the pending run is still asked after', { timeoutMs: 30_000 }, async ($, on) => {

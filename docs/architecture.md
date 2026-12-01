@@ -18,7 +18,7 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
 ```
 
 - **What Cockpit does** is in `cockpit/hooks/`, one folder per feature: `core/` (the state, `look()` and `set()`,
-  notes, paths, history, spend, finish notices and the daily budget, the themes), `flows/` (flows, their steps and progress), `git/` (git, gh, commits, accounts, the pull request, turn snapshots), `agents/` (experts,
+  notes, paths, history, the themes), `flows/` (flows, their steps and progress), `git/` (git, gh, commits, accounts, the pull request, turn snapshots), `agents/` (experts,
   pipelines, hand-offs, testers, worktrees), `judges/` (the judges and the autopilot), `memory/` (mapping the
   codebase, the feature map, the codebase guide), `rules/` (the Rules tab's files), `tickets/` (Jira and Notion
   through their MCP servers), `pane/` (the side pane, its header
