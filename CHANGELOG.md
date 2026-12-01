@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-01
+
+### Fixed
+- Focus (and every other setting) no longer switches itself back: with several Claude Code sessions open, a session
+  that changed one setting saved all of them as it had read them at its start, putting back a Focus another session
+  had just turned on. A session now saves only what it changed.
+
 ## [0.16.1] - 2026-12-01
 
 ### Fixed
