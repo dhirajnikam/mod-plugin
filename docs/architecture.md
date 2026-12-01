@@ -78,7 +78,7 @@ Each tab is a `-tab.tsx` file in its feature's folder, its function called from 
 |---|---|---|
 | Overview (`pane/overview-tab.tsx`) | `Overview` | `progress()` from `flows/flows.ts`, `ringSvg()` and `neuralSvg()` from `ui/svg.ts`; `similarRuns()` from `core/experts.ts` for the agents |
 | Activity (`memory/activity-tab.tsx`) | `Files` | `FeatureMap`, `Memory` (impact and features), `tree()` from `memory/tree.ts`, `featureMapSvg()` from `memory/memory-map.ts` |
-| Agents (`agents/agents-tab.tsx`) | `Agents` | `Tracker` (an agent's task list), `AgentMap`, `agentGraph()` and `agentIconSvg()` from `agents/agents-view.ts`; the start-to-spawn matching (twins, worktrees, early plans, own starts) is `agents/registry.ts`, pure and reset in `register()`; starts go through `runExpert`, `startPipeline`, `spawnAgent` in `agents/agents.ts` |
+| Agents (`agents/agents-tab.tsx`) | `Agents` | `Tracker` (an agent's task list), `AgentMap`, `agentGraph()` and `agentIconSvg()` from `agents/agents-view.ts`; the start-to-spawn matching (twins, worktrees, early plans, own starts) is `agents/registry.ts`, engine-free, its state reset in `register()`; starts go through `runExpert`, `startPipeline`, `spawnAgent` in `agents/agents.ts` |
 | Git (`git/git-tab.tsx`) | `Git` | `History` (the graph), `AccountBox`, `Setup`, `Options`; git and gh calls in `git/git.ts`, `git/accounts.ts` and `git/pr.ts` |
 | Rules (`rules/rules-tab.tsx`) | `Rules` | `rules/rules.ts` for the changes; `loadRules`, `writeSettings`, `writeInstructions` in `rules/rules-io.ts` |
 | Tickets (`tickets/tickets-tab.tsx`) | `TicketsTab` | `tickets/tickets.ts` to read what the servers answer; `connect`, `refresh`, `pickProject`, `explain`, `workOn` in `tickets/tickets-io.ts`, the only callers of `$.mcp` |

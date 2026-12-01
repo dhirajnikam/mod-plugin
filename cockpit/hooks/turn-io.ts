@@ -5,7 +5,8 @@ import { tellDone, checkBudget } from './core/notify'
 import { repoRoot } from './core/repos'
 import { measure } from './core/session'
 import { sessionsNow } from './core/spend'
-import { syncAgents, holdEarlyPlan, workChanged } from './agents/agents'
+import { syncAgents, workChanged } from './agents/agents'
+import { planSeen } from './agents/registry'
 import { verifyState } from './core/experts'
 import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
@@ -135,7 +136,7 @@ export async function trackPlan($: $, e: { tool: string; agentId?: string }, r: 
   const result = 'result' in r ? (r as { result?: unknown }).result : undefined
   if (agentId) {
     const known = (await look($)).agents.some(a => a.id === agentId)
-    if (!known) return void holdEarlyPlan(agentId, held => applyPlan(held, tool, e as Record<string, unknown>, result))
+    if (!known) return void planSeen(agentId, held => applyPlan(held, tool, e as Record<string, unknown>, result))
     return set($, s => ({ agents: s.agents.map(a => (a.id === agentId ? { ...a, plan: applyPlan(a.plan ?? [], tool, e as Record<string, unknown>, result) } : a)) }))
   }
   await set($, s => ({

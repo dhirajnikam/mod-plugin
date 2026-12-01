@@ -12,8 +12,8 @@ import { importers, memoryKey } from '../memory/memory'
 import { updateMemory } from '../memory/memory-io'
 import { expertName, agentName, EXPERTS, similarRuns, recallOf, PIPELINES, parseReport, reportPart, verifyState, parseCases, AGENT_TYPES, TESTERS, shortType, passedOf } from '../core/experts'
 import { pickRun, pickLabel } from './pick'
-import { twinSpec, registerIsolated, worktreeToRun, keepWorktree, measureWorktree } from './worktrees-io'
-import { startBegun, isOwnStart as ownStartMatches, handoffSent, isHandoff as handoffSeen, takeHandoff as handoffTaken, nextHandoff, plainType, pipelineStarting, pipelineStarted, planSeen, planTaken, spawned, testedAgent } from './registry'
+import { agentSpec, startOf, registerIsolated, worktreeToRun, keepWorktree, measureWorktree } from './worktrees-io'
+import { startBegun, isOwnStart, handoffSent, takeHandoff, nextHandoff, plainType, pipelineStarting, planTaken, spawned, testedAgent } from './registry'
 import { EDIT_TOOLS } from '../flows/tools'
 import { reachStep } from '../flows/flows'
 import { onFlow } from '../flows/flows-io'
@@ -22,9 +22,9 @@ import { onFlow } from '../flows/flows-io'
 const AGENTS_KEPT = 40
 
 // Spawns started from the pane right now, each its type and exact prompt (the registry's): the tool.check hook puts these to the person
-export function isOwnStart(input: unknown) {
+export function isOwnSpawn(input: unknown) {
   const i = (input ?? {}) as Record<string, unknown>
-  return ownStartMatches(String(i.subagent_type ?? 'general-purpose'), i.prompt)
+  return isOwnStart(String(i.subagent_type ?? 'general-purpose'), i.prompt)
 }
 
 // Starts a subagent in the background and settles once it has started, with its id
@@ -34,7 +34,7 @@ async function startAgent($: $, a: { prompt: string; description: string; type: 
   // ponytail: a run started at the same moment as another of its type can take the other's effort; per-run effort needs a spawn field
   const plain = plainType(a.type)
   const spec = a.pick && specs.get(shortType(plain))
-  if (spec && a.pick) await $.agent.register({ ...(plain === a.type ? spec : twinSpec(spec)), model: a.pick.model, effort: a.pick.effort }).catch(() => null)
+  if (spec && a.pick) await $.agent.register({ ...agentSpec(a.type, spec), model: a.pick.model, effort: a.pick.effort }).catch(() => null)
   const r = await $.agent.spawn({ prompt: a.prompt, description: a.description, subagentType: a.type, ...(a.cwd ? { cwd: a.cwd } : {}), ...(a.pick ? { model: a.pick.model } : {}) })
     .catch(e => ({ deny: String(e) }))
     .finally(ended)
@@ -134,11 +134,6 @@ function expertPrompt(s: Ph, prior: string[]) {
   return `Task: ${s.task || '(see the git diff)'}\nChanged files: ${touched.join(', ') || '(see git diff)'}${reach.length ? `\nAlso affected (they import the changed files): ${reach.join(', ')}` : ''}${recall.length ? `\n\nREMEMBERED (earlier runs on similar tasks; check they still hold, do not trust them blindly):\n${recall.join('\n')}` : ''}\n\nPRIOR REPORTS:\n${prior.length ? prior.map((r, i) => `--- ${i + 1} ---\n${r}`).join('\n\n') : '(none: you are first)'}`
 }
 
-// The prompts Cockpit sends to hand a refused start to Claude: the prompt.submit hook opens no flow and writes no
-// steps for one, and turn.start takes it off
-export const isHandoff = handoffSeen
-export const takeHandoff = handoffTaken
-
 // Auto mode judges a subagent by the request to the model that asked for it, and a press in the pane is none, so it
 // refuses with "no verdict". The start then goes to Claude as one short line in the conversation, and Claude starts the
 // agent in that turn (auto mode judges it like any agent Claude starts); the agent.spawn hook tracks it and binds it to a
@@ -167,7 +162,7 @@ async function handOff($: $, items: { type: string; brief: string }[]) {
   handoffSent(text)
   await toast($, `Starting ${parts.length === 1 ? `the ${name.toLowerCase()}` : name}…`)
   submitPrompt($, text, async () => {
-    handoffTaken(text)
+    takeHandoff(text)
     await note($, `⧉ ${name} could not start: ${parts.length === 1 ? 'it' : 'they'} could not be handed to Claude`)
   })
   return true
@@ -176,14 +171,15 @@ async function handOff($: $, items: { type: string; brief: string }[]) {
 // An agent's start with the worktree planned for it: a twin's type shown while it starts, the worktree kept by the
 // agent or dropped on a refusal, and a twin's one-at-a-time turn given back whatever happens
 async function startIn($: $, wt: Awaited<ReturnType<typeof worktreeToRun>>, a: Parameters<typeof startAgent>[1]) {
+  const { twin, cwd, release } = startOf(wt)
   try {
-    if (wt && 'twin' in wt) await set($, st => ({ starting: st.starting ? { ...st.starting, type: wt.twin } : null }))
-    const r = await startAgent($, { ...a, type: wt && 'twin' in wt ? wt.twin : a.type, ...(wt && 'own' in wt ? { cwd: wt.own.path } : {}) })
+    if (twin) await set($, st => ({ starting: st.starting ? { ...st.starting, type: twin } : null }))
+    const r = await startAgent($, { ...a, type: twin ?? a.type, ...(cwd ? { cwd } : {}) })
     await set($, { starting: null })
     await keepWorktree($, 'deny' in r ? null : (r.agentId ?? ''), wt)
     return r
   } finally {
-    if (wt && 'twin' in wt) wt.release()
+    release()
   }
 }
 
@@ -221,7 +217,8 @@ export async function startPipeline($: $, name: string, opts: { for?: string; pr
   if (!def) return
   const s = await look($)
   // A pipeline whose expert never got an id (nothing can ever finish it) is stale and gives way
-  if (s.pipeline?.agentId || !pipelineStarting()) return toast($, `${PIPELINES.find(p => p.name === s.pipeline?.name)?.label ?? 'A pipeline'} is still running`)
+  const started = s.pipeline?.agentId ? null : pipelineStarting()
+  if (!started) return toast($, `${PIPELINES.find(p => p.name === s.pipeline?.name)?.label ?? 'A pipeline'} is still running`)
   try {
     const at = await $.clock.now()
     await set($, st => ({
@@ -232,7 +229,7 @@ export async function startPipeline($: $, name: string, opts: { for?: string; pr
     // A pipeline's experts hand their work on through your tree: never a worktree of their own
     await bindExpert($, await runExpert($, def.steps[0] ?? '', opts.prior ?? [], { inTree: true }))
   } finally {
-    pipelineStarted()
+    started()
   }
 }
 
@@ -287,12 +284,10 @@ async function finishAgent($: $, agentId: string, answer: string, aborted: boole
   }
 }
 
-// A subagent's task list that came before its row (its first plan call can beat the spawn's record): the row takes it
-export const holdEarlyPlan = planSeen
-
 async function trackAgent($: $, a: Pick<Agent, 'id' | 'name' | 'type' | 'task' | 'prompt'> & Partial<Pick<Agent, 'by' | 'parent' | 'provider'>> & { cwd?: string }) {
   const at = await $.clock.now()
-  // What waits for its row (its worktree, its early plan): taken here, once, outside the state's update
+  // Its worktree, if one waits for it: taken here, once, outside the state's update. Its early task list (its first plan
+  // call can beat this record) is taken inside the update, so one that comes meanwhile is not left held
   const isNew = !(await look($)).agents.some(x => x.id === a.id)
   const waiting = spawned(a, isNew)
   const plain = plainType(a.type)
@@ -302,7 +297,7 @@ async function trackAgent($: $, a: Pick<Agent, 'id' | 'name' | 'type' | 'task' |
     const was = s.agents.find(x => x.id === a.id)
     const tests = testedAgent(was, s.pipeline, plain)
     a = { ...a, type: plain }
-    return { agents: [...s.agents.filter(x => x.id !== a.id), { ...waiting, ...was, ...(({ cwd: _c, ...rest }) => rest)(a), status: was && was.status !== 'running' ? was.status : ('running' as const), startedAt: was?.startedAt ?? at, tools: was?.tools ?? 0, log: was?.log ?? [], cases: was?.cases ?? [], report: was?.report ?? '', ...(tests ? { for: tests } : {}) }].slice(-AGENTS_KEPT) }
+    return { agents: [...s.agents.filter(x => x.id !== a.id), { ...planTaken(a.id), ...waiting, ...was, ...(({ cwd: _c, ...rest }) => rest)(a), status: was && was.status !== 'running' ? was.status : ('running' as const), startedAt: was?.startedAt ?? at, tools: was?.tools ?? 0, log: was?.log ?? [], cases: was?.cases ?? [], report: was?.report ?? '', ...(tests ? { for: tests } : {}) }].slice(-AGENTS_KEPT) }
   })
 }
 
