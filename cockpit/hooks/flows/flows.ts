@@ -153,6 +153,11 @@ export function patchFlow(flows: Flow[], at: FlowAt, fn: Partial<Flow> | ((f: Fl
 const withStep = (f: Flow, step: string): Partial<Flow> => (f.reached.includes(step) ? {} : { reached: [...f.reached, step] })
 // A step reached: the state's mirror and the last flow's
 export const reachStep = (s: Ph, step: string) => ({ reached: s.reached.includes(step) ? s.reached : [...s.reached, step], flows: patchFlow(s.flows, 'last', f => withStep(f, step)) })
+// A commit made: the last flow keeps its sha and has reached Commit, as the mirror has
+export const committedFlow = (s: Ph, sha: string) => ({ ...reachStep(s, 'Commit'), flows: patchFlow(s.flows, 'last', f => ({ commit: sha, ...withStep(f, 'Commit') })) })
+// The line the band shows for what is happening; and the working mark cleared (the turn is over, however it ended)
+export const activityNow = (activity: string): Partial<Ph> => ({ activity })
+export const workStopped = (): Partial<Ph> => ({ isWorking: false })
 
 // A prompt opens its flow: the one running is stopped, the state's mirror fields (task, working mark, steps reached)
 // start over. Kept to the last 30
@@ -181,8 +186,9 @@ export function resumedFlow(s: Ph, now: number): Partial<Ph> {
 }
 
 // A main-loop tool call as it starts: the running flow counts it and the step it reaches; the mirror keeps the step
-export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null): Partial<Ph> {
+export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null, activity?: string): Partial<Ph> {
   return {
+    ...(activity === undefined ? {} : activityNow(activity)),
     ...(step && !s.reached.includes(step) ? { reached: [...s.reached, step] } : {}),
     flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(step ? withStep(f, step) : {}) })),
   }
@@ -215,9 +221,13 @@ export const changesOf = (c: { path: string; meta: string }[]) => c.map(x => `${
 export type Turns = { changed: boolean; atStart: string | null; lines: Changed[]; cur: string; byTurn: [string, string][] }
 export const noTurns = (): Turns => ({ changed: false, atStart: null, lines: [], cur: '', byTurn: [] })
 
-// A turn begins in a flow opened or resumed: nothing of its own changed yet, and the repo as it stood then is what its
-// end compares with
-export const beginTurn = (t: Turns, changes: Changed[]): Turns => ({ ...t, changed: false, lines: changes, atStart: changesOf(changes) })
+// A turn begins in a flow opened or resumed: nothing of its own changed yet; startedTurn then keeps the repo as it
+// stood, which its end compares with
+export const beginTurn = (t: Turns): Turns => ({ ...t, changed: false })
+// The repo as the flow's opening read it: set after the opening, so an edit that landed meanwhile is not forgotten
+export const startedTurn = (t: Turns, changes: Changed[]): Turns => ({ ...t, lines: changes, atStart: changesOf(changes) })
+// A tool of the running turn edited a file
+export const editTurn = (t: Turns): Turns => ({ ...t, changed: true })
 // The running turn's own flow is known, for its end (the last 20 turns are kept: a turn whose end never came leaves one)
 export const openTurn = (t: Turns, turnId: string, flow: string): Turns => ({ ...t, cur: flow, byTurn: turnId ? [...t.byTurn.filter(([k]) => k !== turnId), [turnId, flow] as [string, string]].slice(-20) : t.byTurn })
 // A prompt refused beneath: no turn runs, so nothing to compare

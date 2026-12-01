@@ -42,7 +42,8 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
 
 `register.tsx` registers the hooks in the order the engine runs them for one event. A feature that owns whole hooks
 exports a `hooks(on)`-style function that it calls at that place: `drawings` and `fullPane` (the `ui.render` hooks),
-`goal` (`flows/goal.ts`), `noVerdictHooks` (`core/no-verdict.ts`) and `ticketsConnect` (`tickets/tickets-io.ts`). The
+`goal` (`flows/goal.ts`), `noVerdictHooks` (`core/no-verdict.ts`) and `ticketsConnect` (`tickets/tickets-io.ts`). `prompt.submit`, `turn.start` and `turn.complete` mix the flow's part with other features' calls, so they stay in `register.tsx`
+and call `flows/flow-hooks.ts` for which flow a turn belongs to (the turn book itself is `flows/turns.ts`, no engine I/O). The
 live-figure timers are `liveTimers` in `pane/live.ts`, and the `/cockpit` command's work is in `commands.ts`. Module
 state of a feature is reset at the top of `register()`. `acts.ts` stays a `switch`: the engine accepts `$` only as the
 argument of a call to a named function, so a lookup table cannot dispatch it.
