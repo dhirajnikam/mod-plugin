@@ -96,8 +96,8 @@ in `chat/drawings.tsx`).
   (`advancePipeline()`), and starts its testers (`testAgent()`). Claude Code's own list (`syncAgents()`) catches the
   agents Cockpit did not see start.
 - **A decision**: `AskUserQuestion` or a `wrap_up` question → `judge()` scores its complexity, seats 3, 6 or 9
-  judges and tallies their votes → in Auto mode a clear winner answers; `RISKY`, `PERSONAL` and `OPEN` in `judges/decisions.ts`
-  decide what always comes to you.
+  judges and tallies their votes → in Auto mode a clear winner answers; `whoDecides()` in `judges/policy.ts` (with `RISKY`, `PERSONAL` and `OPEN`)
+  decides what always comes to you.
 - **The autopilot**: `startAutopilot()` sends cycle 1 → each main `turn.complete` calls `autopilotTurnEnd()`, which
   reads the `AUTOPILOT:` line, checks the limits and the stall count, puts a claim of done to the judges, and sends the
   next cycle (`sendCycle()`).
