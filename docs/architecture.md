@@ -31,7 +31,7 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
   Code lets an atom be used only in the file that declares it, so it is declared once, in `hooks/core/core.ts`;
   everything else reads the state with `look($)` and changes it with `set($, patch)` or `setUi($, uiPatch)`. `set()`
   also saves the preferences that outlast a session. A drawing reads the state; a change to it redraws the readers.
-- **Pure helpers** live apart so they can be tested without the engine: `flows/flows.ts` and `flows/tools.ts` (flows,
+- **Pure helpers** live apart so they can be tested without the engine: `flows/flows.ts` and `flows/tools.ts` (flows, the one place a flow is written, the turn lifecycle,
   progress, steps), `git/git-form.ts` and `git/graph.ts` (branch and commit patterns, the commit graph),
   `core/experts.ts` and `agents/pick.ts` (the experts, an agent's model and effort), `judges/judges.ts` (the judges'
   tally), `memory/memory.ts`, `memory/memory-map.ts` and `memory/tree.ts` (imports, features, impact, the feature map,

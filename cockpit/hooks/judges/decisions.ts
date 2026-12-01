@@ -1,6 +1,7 @@
 import type { Decision } from '../../types'
 import type { $ } from '../core/core'
 import { look, set, toast, note } from '../core/core'
+import { patchFlow } from '../flows/flows'
 import { nJ, tally, SEATS, seatModel } from './judges'
 import { judgesAct } from '../core/modes'
 
@@ -123,7 +124,7 @@ export async function judgeQuestions($: $, qs: { question: string; multiSelect?:
   const ids = asked.map(q => q.id)
   await set($, st => ({
     decisions: [...st.decisions, ...asked.map(q => newDecision(q.id, q.question, q.options.map(o => o.label), at))].slice(-DECISIONS_KEPT),
-    flows: st.flows.map((f, i) => (i === st.flows.length - 1 && f.status === 'running' ? { ...f, decisions: f.decisions + asked.length } : f)),
+    flows: patchFlow(st.flows, 'running', f => ({ decisions: f.decisions + asked.length })),
   }))
   const toPerson = async () => {
     await set($, { waiting: ids[0] ?? '', activity: 'Waiting for your answer' })

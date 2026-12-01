@@ -1,5 +1,5 @@
 import { cut, workOf } from '../core/text'
-import type { PlanItem, Ph, Autopilot } from '../../types'
+import type { PlanItem, Ph, Autopilot, Flow, Changed } from '../../types'
 
 // Every step a flow can reach, in order. A flow shows its own template's steps plus any it reaches beyond them
 const STEPS = ['Understand', 'Explore', 'Decide', 'Implement', 'Verify', 'Commit', 'Answer']
@@ -132,4 +132,99 @@ export function planProgress(plan: PlanItem[] = []) {
   const done = plan.filter(p => p.st === 'completed').length
   const now = plan.find(p => p.st === 'in_progress') ?? plan.find(p => p.st === 'pending')
   return { done, total: plan.length, now: now?.text ?? '' }
+}
+
+// ---- The flow lifecycle: every write to a flow goes through here ----
+
+// Which flow a write means, one rule per intent: 'last' is the newest flow, running or not (a commit, a plan or a
+// Verify counts toward the flow just closed too); 'running' is the newest, and only while it runs (a tool's lines, a
+// decision); any other string is that flow's id (a turn's own flow, whatever opened since)
+export type FlowAt = 'last' | 'running' | string
+
+// The flows with the one `at` names patched by fn (its fields, or a function of the flow); no such flow, no change
+export function patchFlow(flows: Flow[], at: FlowAt, fn: Partial<Flow> | ((f: Flow) => Partial<Flow>)): Flow[] {
+  return flows.map((f, i) => {
+    const hit = at === 'last' ? i === flows.length - 1 : at === 'running' ? i === flows.length - 1 && f.status === 'running' : f.id === at
+    return hit ? { ...f, ...(typeof fn === 'function' ? fn(f) : fn) } : f
+  })
+}
+
+// The step added to a flow's reached, once
+const withStep = (f: Flow, step: string): Partial<Flow> => (f.reached.includes(step) ? {} : { reached: [...f.reached, step] })
+// A step reached: the state's mirror and the last flow's
+export const reachStep = (s: Ph, step: string) => ({ reached: s.reached.includes(step) ? s.reached : [...s.reached, step], flows: patchFlow(s.flows, 'last', f => withStep(f, step)) })
+
+// A prompt opens its flow: the one running is stopped, the state's mirror fields (task, working mark, steps reached)
+// start over. Kept to the last 30
+export function openedFlow(s: Ph, id: string, task: string, now: number): Partial<Ph> {
+  const open: Flow = { id, task, startedAt: now, status: 'running', reached: ['Understand'], ops: 0, add: 0, del: 0, decisions: 0, commit: '', costAt: s.cost }
+  return { task, turnStart: now, isWorking: true, activity: 'Reading the request', reached: ['Understand'], flows: [...s.flows.map(f => (f.status === 'running' ? { ...f, status: 'aborted' as const, endedAt: now } : f)), open].slice(-30) }
+}
+
+// A refused prompt's flow taken back (was: the state before it opened): the flow it stopped runs again as it did
+export function droppedFlow(s: Ph, id: string, was: Ph): Partial<Ph> {
+  const flows = s.flows
+    .filter(f => f.id !== id)
+    .map(f => {
+      if (f.status !== 'aborted' || !was.flows.some(w => w.id === f.id && w.status === 'running')) return f
+      const { endedAt: _, ...open } = f
+      return { ...open, status: 'running' as const }
+    })
+  return { task: was.task, turnStart: was.turnStart, isWorking: was.isWorking && flows.at(-1)?.status === 'running', activity: was.activity, reached: was.reached, flows }
+}
+
+// A turn that carries on the last flow: it runs again, one turn more, its plan and steps kept
+export function resumedFlow(s: Ph, now: number): Partial<Ph> {
+  const f = s.flows[s.flows.length - 1]!
+  const { endedAt: _, ...open } = f
+  return { task: f.task, turnStart: now, isWorking: true, activity: 'Carrying on', reached: f.reached, flows: [...s.flows.slice(0, -1), { ...open, status: 'running' as const, turns: (f.turns ?? 1) + 1 }] }
+}
+
+// A main-loop tool call as it starts: the running flow counts it and the step it reaches; the mirror keeps the step
+export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null): Partial<Ph> {
+  return {
+    ...(step && !s.reached.includes(step) ? { reached: [...s.reached, step] } : {}),
+    flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(step ? withStep(f, step) : {}) })),
+  }
+}
+
+// The main turn of flow `id` ends. A prompt sent as the turn ended may already have opened the next (and closed this
+// one as stopped): that one's steps and its working mark are not this turn's to end
+export function endedFlow(s: Ph, id: string, e: { isAborted?: boolean | undefined; durationMs: number }, now: number): Partial<Ph> {
+  const isLast = s.flows.at(-1)?.id === id
+  const mine = s.flows.find(f => f.id === id)
+  const was = isLast ? s.reached : (mine?.reached ?? [])
+  const reached = !e.isAborted && was.length && flowOf(isLast ? s.task : (mine?.task ?? ''), was, mine?.kind).steps.includes('Answer') && !was.includes('Answer') ? [...was, 'Answer'] : was
+  return {
+    ...(isLast || s.flows.at(-1)?.status !== 'running' ? { isWorking: false, activity: 'Done' } : {}),
+    ...(isLast ? { reached } : {}),
+    flows: s.flows.map(f => (f.id === id && (f.status === 'running' || (!isLast && f.status === 'aborted')) ? { ...f, status: e.isAborted ? ('aborted' as const) : ('done' as const), endedAt: now, reached, ms: e.durationMs } : f)),
+  }
+}
+
+// The repository's changes as one text: a turn changed files when it differs at the turn's end, however the turn
+// edited them (Edit and Write, a shell command, a script, a formatter)
+export const changesOf = (c: { path: string; meta: string }[]) => c.map(x => `${x.path} ${x.meta}`).join('\n')
+
+// ---- The turn lifecycle: what ties a main turn to its flow, as pure steps on one book ----
+
+// changed: a tool of the running turn edited a file; atStart: the repo's changes when the turn began (null: no prompt
+// of this load began it, so a reload never commits what no turn of its changed); lines: each file's lines then;
+// cur: the flow of the running turn; byTurn: the same by turn id, so a turn's end finds its own flow when the next
+// turn began first
+export type Turns = { changed: boolean; atStart: string | null; lines: Changed[]; cur: string; byTurn: [string, string][] }
+export const noTurns = (): Turns => ({ changed: false, atStart: null, lines: [], cur: '', byTurn: [] })
+
+// A turn begins in a flow opened or resumed: nothing of its own changed yet, and the repo as it stood then is what its
+// end compares with
+export const beginTurn = (t: Turns, changes: Changed[]): Turns => ({ ...t, changed: false, lines: changes, atStart: changesOf(changes) })
+// The running turn's own flow is known, for its end (the last 20 turns are kept: a turn whose end never came leaves one)
+export const openTurn = (t: Turns, turnId: string, flow: string): Turns => ({ ...t, cur: flow, byTurn: turnId ? [...t.byTurn.filter(([k]) => k !== turnId), [turnId, flow] as [string, string]].slice(-20) : t.byTurn })
+// A prompt refused beneath: no turn runs, so nothing to compare
+export const dropTurn = (t: Turns): Turns => ({ ...t, atStart: null })
+// The turn ends; its figures come out first. A turn with no start of its own here (a hand-off's) must not end the flow
+// of an earlier one, and a next turn that began first keeps its own
+export function endTurn(t: Turns, turnId: string): [Turns, { changed: boolean; atStart: string | null; linesWere: Changed[]; flow: string }] {
+  const own = t.byTurn.find(([k]) => k === turnId)?.[1]
+  return [{ ...t, changed: false, atStart: null, byTurn: t.byTurn.filter(([k]) => k !== turnId), cur: own === undefined || own === t.cur ? '' : t.cur }, { changed: t.changed, atStart: t.atStart, linesWere: t.lines, flow: own ?? t.cur }]
 }
