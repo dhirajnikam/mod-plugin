@@ -503,7 +503,7 @@ export async function workChanged($: $, o: { by: 'turn' | 'agent' | 'verify'; ch
   if (d.verify) await startPipeline($, 'verify')
   if (d.commit) {
     if (o.by !== 'turn') await refreshRepo($)
-    await decideCommit($)
+    await decideCommit($, d.commit)
   }
   if (o.by !== 'verify') await saveHistory($)
 }

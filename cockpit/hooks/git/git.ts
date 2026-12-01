@@ -238,16 +238,15 @@ export async function skipPending($: $) {
   await set($, { pending: null })
 }
 
-// What happens to this turn's changes, by the chosen commit mode
-export async function decideCommit($: $) {
+// What happens to this turn's changes: how is afterChange()'s decision, 'commit' or 'propose'
+export async function decideCommit($: $, how: 'commit' | 'propose') {
   // A commit you pressed is still running: this turn's changes wait for the next turn's end rather than race it on
   // the same files (and a press during this one is refused)
   if (!(await claim($, 'commit', 'Committing'))) return
   try {
     await suggestCommit($)
-    const s = await look($)
-    if (s.git.commitMode === 'auto') await commit($, true)
-    else if (s.git.commitMode === 'ask') await proposeCommit($)
+    if (how === 'commit') await commit($, true)
+    else await proposeCommit($)
   } finally {
     await release($, 'commit')
   }

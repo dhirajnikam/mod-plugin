@@ -6,7 +6,7 @@ import { afterChange } from '../hooks/git/git-form'
 type By = 'turn' | 'agent' | 'verify'
 const go = (by: By, commitMode: 'manual' | 'auto' | 'ask', autoWhen: 'step' | 'tests', extra: { changed?: boolean; passed?: boolean; autoVerify?: boolean } = {}) => {
   const d = afterChange({ by, commitMode, autoWhen, ...extra })
-  return `${d.verify ? 'verify' : ''}${d.verify && d.commit ? '+' : ''}${d.commit ? 'commit' : ''}` || 'nothing'
+  return `${d.verify ? 'verify' : ''}${d.verify && d.commit ? '+' : ''}${d.commit ?? ''}` || 'nothing'
 }
 
 test('what follows a change, per who made it and the Git settings', async () => {
@@ -20,11 +20,11 @@ test('what follows a change, per who made it and the Git settings', async () => 
     [go('turn', 'manual', 'tests', c), 'nothing'],
     [go('turn', 'manual', 'step', { ...c, autoVerify: true }), 'verify'],
     [go('agent', 'manual', 'step', c), 'nothing'],
-    // Committing after each turn, auto or ask: the commit, plus Verify when asked for
+    // Committing after each turn: auto makes the commit, ask proposes it, plus Verify when asked for
     [go('turn', 'auto', 'step', c), 'commit'],
-    [go('turn', 'ask', 'step', c), 'commit'],
+    [go('turn', 'ask', 'step', c), 'propose'],
     [go('turn', 'auto', 'step', { ...c, autoVerify: true }), 'verify+commit'],
-    [go('agent', 'ask', 'step', c), 'commit'],
+    [go('agent', 'ask', 'step', c), 'propose'],
     [go('agent', 'auto', 'step', { ...c, autoVerify: true }), 'commit'],
     // Committing after the tests: a turn starts them with no commit, an agent waits for its own tests
     [go('turn', 'auto', 'tests', c), 'verify'],
@@ -32,7 +32,7 @@ test('what follows a change, per who made it and the Git settings', async () => 
     [go('agent', 'auto', 'tests', c), 'nothing'],
     // The experts' pass: the commit that waited, only on a pass
     [go('verify', 'auto', 'tests', { passed: true }), 'commit'],
-    [go('verify', 'ask', 'tests', { passed: true }), 'commit'],
+    [go('verify', 'ask', 'tests', { passed: true }), 'propose'],
     [go('verify', 'auto', 'tests', { passed: false }), 'nothing'],
     [go('verify', 'auto', 'tests'), 'nothing'],
     [go('verify', 'manual', 'tests', { passed: true }), 'nothing'],

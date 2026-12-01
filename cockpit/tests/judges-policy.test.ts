@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Autopilot, Ph } from '../types'
-import { whoDecides, mayPress, onStall, onRepeatedClaim, haltFor, nextCycle } from '../hooks/judges/policy'
+import { whoDecides, mayPress, onStall, onRepeatedClaim, haltFor, nextCycle, mayResume, mayStartProductOwner } from '../hooks/judges/policy'
 
 // Who decides, per mode: each row is a mode and what it must give, Auto, Ask me, Off and Full, edge cases first
 type Mode = Ph['mode']
@@ -61,6 +61,11 @@ test('who answers the next-step box, per mode', async () => {
     [modes.map(m => mayPress(m, undefined)).join(), 'true,true,true,true'],
   ]
   for (const [got, want] of checks) expect(got).toBe(want)
+})
+
+test('which modes resume a run and start a product owner', async () => {
+  expect(modes.map(m => mayResume(m)).join()).toBe('false,false,false,true')
+  expect(modes.map(m => mayStartProductOwner(m)).join()).toBe('true,false,false,true')
 })
 
 test('a stall comes to the same in each mode', async () => {

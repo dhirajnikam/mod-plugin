@@ -1,4 +1,5 @@
 import type { Autopilot, Ph } from '../../types'
+import { judgesAct } from '../core/modes'
 
 // Who decides, for the judges and the autopilot: the rules alone, with no model call, note or state. decisions.ts and
 // autopilot.ts carry out what these say
@@ -25,6 +26,11 @@ export const JUDGED_IN_A_ROW = 3
 // Full mode with a budget or a time limit: the run never pauses for a stall and resumes in the next session. Without a
 // limit, Full keeps Auto's pauses, since nothing else would ever stop it
 export const freeRun = (s: Pick<Ph, 'mode'>, ap: Pick<Autopilot, 'budget' | 'hours'>) => s.mode === 'full' && !!(ap.budget || ap.hours)
+
+// Only Full goes on with a run its last session left, and only where the judges decide may a product owner start: it
+// asks for their choices, which in Ask me or Off would be the person's
+export const mayResume = (mode: Mode) => mode === 'full'
+export const mayStartProductOwner = (mode: Mode) => judgesAct(mode)
 
 type Reply = { label?: string | undefined; description?: string | undefined; action?: string | undefined }
 // A question and its replies; multi: more than one reply may be picked

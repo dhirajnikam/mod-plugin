@@ -1,13 +1,13 @@
-import type { $ } from '../core/core'
-import { look, paneShown, readTermBg } from '../core/core'
-import { measure } from '../core/session'
-import { syncAgents } from '../agents/agents'
-import { loadAccounts } from '../git/accounts'
-import { refreshRepo } from '../git/git'
-import { livePr } from '../git/pr'
-import { keepLease } from '../judges/autopilot'
-import { loadGuide } from '../memory/explain'
-import { loadProject } from '../memory/memory-io'
+import type { $ } from './core/core'
+import { look, paneShown, readTermBg } from './core/core'
+import { measure } from './core/session'
+import { syncAgents } from './agents/agents'
+import { loadAccounts } from './git/accounts'
+import { refreshRepo } from './git/git'
+import { livePr } from './git/pr'
+import { keepLease } from './judges/autopilot'
+import { loadGuide } from './memory/explain'
+import { loadProject } from './memory/memory-io'
 
 // Live figures: a redraw a few times a second while anything runs; the repo and usage read again every 15 s while the
 // pane is shown. The timers come back for the caller to cancel
