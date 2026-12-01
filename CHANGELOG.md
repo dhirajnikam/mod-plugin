@@ -9,6 +9,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The product owner role (`/cockpit product`, its scout phase, goals set aside and the Agents tab's role switch): the autopilot is now the task alone.
 - Full mode's resume across sessions (the lease and `.cockpit/autopilot.json`): a Full run now ends with its session.
 
+### Fixed
+- The Rules tab no longer writes over a change made since it read the file: every write reads the file again first; a JSON file (settings, `.mcp.json`) gets the one change applied again to the fresh content, and `CLAUDE.md` or a `SKILL.md` that changed is left as it is, with a toast.
+
 ## [0.16.2] - 2026-12-01
 
 ### Fixed

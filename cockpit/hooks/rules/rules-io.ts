@@ -28,7 +28,7 @@ async function mcpFiles($: $, files: { repo: RuleFiles; user: RuleFiles }) {
   const local = parseSettings(await $.fs.read(`${root}/.claude/settings.local.json`).then(String).catch(() => '')).json
   const { json, error } = parseSettings(text)
   const settings = [parseSettings(files.repo.settings).json, local, parseSettings(files.user.settings).json]
-  return { file: { path, error, rows: mcpRows(json, claude, settings, root) }, json }
+  return { file: { path, error, rows: mcpRows(json, claude, settings, root) }, json, text }
 }
 // Skills: each folder under .claude/skills with a SKILL.md in it, for the repository and for you
 async function skillFiles($: $, dir: string): Promise<SkillFile[]> {
@@ -81,6 +81,20 @@ async function writeAndReload($: $, path: string, text: string, done: string) {
   await loadRules($)
   if (!failed) await toast($, done)
 }
+// The one write every change goes through: the file is read again just before it is written, and if it is no longer what
+// the change was worked out from (the person, Claude Code or another session edited it meanwhile) nothing is written
+// over it. `redo` works the same change out of the fresh text (a JSON file: its one field is applied again); without it,
+// or when it gives null, the change is refused with a toast and the tab read again
+// ponytail: the engine has no lock or compare-and-swap; what is left is the instant between this read and the write
+async function writeChecked($: $, path: string, seen: string, next: string, done: string, redo?: (fresh: string) => string | null) {
+  const now = await $.fs.read(path).then(String).catch(() => '')
+  if (now !== seen) {
+    const again = redo ? redo(now) : null
+    if (again === null) return reread($, `${path} changed since it was read: nothing was written, and the tab was read again`)
+    next = again
+  }
+  await writeAndReload($, path, next, done)
+}
 // A skill switched between Claude loading it by itself and /name only: its SKILL.md read again first, only that
 // line changed, and a file whose frontmatter cannot be read never written
 export async function writeSkill($: $, path: string, auto: boolean) {
@@ -91,20 +105,22 @@ export async function writeSkill($: $, path: string, auto: boolean) {
   const next = setInvocation(text, auto)
   if (next === null) return reread($, `${path}: ${skillOf(text).error}; fix it by hand first, Cockpit will not change it`)
   if (next === text) return loadRules($)
-  // Read once more just before writing: an edit made meanwhile is kept, not written over
-  // ponytail: the engine has no lock or compare-and-swap; what is left is the gap between this read and the write
-  const now = await $.fs.read(path).then(String).catch(() => null)
-  if (now !== text) return reread($, `${path} changed while it was being switched: nothing was written, and the skills were read again`)
-  await writeAndReload($, path, next, `${auto ? 'Claude may load it by itself' : 'Only when you call it'} · ${path}`)
+  await writeChecked($, path, text, next, `${auto ? 'Claude may load it by itself' : 'Only when you call it'} · ${path}`)
 }
 // A change to the project's .mcp.json, read again first; one that is not valid JSON is never written
 export async function writeMcp($: $, op: Parameters<typeof changeMcp>[1], what: string) {
-  const { file: f, json } = await mcpFiles($, await ruleFiles($))
+  const { file: f, json, text } = await mcpFiles($, await ruleFiles($))
   // Refused, and read again, so the tab shows it read-only
   if (f.error) return reread($, `${f.path} is ${f.error}: fix it by hand first; Cockpit will not overwrite it`)
   const next = changeMcp(json, op)
   if (JSON.stringify(next) === JSON.stringify(json)) return reread($, 'Nothing changed: the name is taken or not allowed (letters, digits, _ and -), or the file moved since it was shown and was read again')
-  await writeAndReload($, f.path, settingsText(next), `${what} · ${f.path}`)
+  // A .mcp.json edited meanwhile: the change is made again on the fresh file, unless that is not JSON or it no longer applies
+  const redo = (fresh: string) => {
+    const r = parseSettings(fresh)
+    const n = r.error ? null : changeMcp(r.json, op)
+    return n && JSON.stringify(n) !== JSON.stringify(r.json) ? settingsText(n) : null
+  }
+  await writeChecked($, f.path, text, settingsText(next), `${what} · ${f.path}`, redo)
 }
 // A change to the repository's or your settings.json, read again first; one that is not valid JSON is never written
 export async function writeSettings($: $, scope: 'repo' | 'user', change: (j: Record<string, unknown>) => Record<string, unknown>, what: string) {
@@ -114,7 +130,12 @@ export async function writeSettings($: $, scope: 'repo' | 'user', change: (j: Re
   if (error) return toast($, `${f.settingsPath} is ${error}: fix it by hand first; Cockpit will not overwrite it`)
   const next = change(json)
   if (JSON.stringify(next) === JSON.stringify(json)) return reread($, 'Nothing changed: the file moved since it was shown, so it was read again')
-  await writeAndReload($, f.settingsPath, settingsText(next), `${what} · ${f.settingsPath}`)
+  const redo = (fresh: string) => {
+    const r = parseSettings(fresh)
+    const n = r.error ? null : change(r.json)
+    return n && JSON.stringify(n) !== JSON.stringify(r.json) ? settingsText(n) : null
+  }
+  await writeChecked($, f.settingsPath, f.settings, settingsText(next), `${what} · ${f.settingsPath}`, redo)
 }
 // A change to the repository's or your CLAUDE.md, read again first
 export async function writeInstructions($: $, scope: 'repo' | 'user', change: (md: string) => string, what: string) {
@@ -122,5 +143,5 @@ export async function writeInstructions($: $, scope: 'repo' | 'user', change: (m
   if (!f.mdPath) return toast($, 'No home folder found for the user instructions')
   const next = change(f.md)
   if (next === f.md) return reread($, 'Nothing changed: the file moved since it was shown, so it was read again')
-  await writeAndReload($, f.mdPath, next, `${what} · ${f.mdPath}`)
+  await writeChecked($, f.mdPath, f.md, next, `${what} · ${f.mdPath}`)
 }
