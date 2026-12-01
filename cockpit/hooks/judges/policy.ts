@@ -1,5 +1,4 @@
 import type { Autopilot, Ph } from '../../types'
-import { judgesAct } from '../core/modes'
 
 // Who decides, for the judges and the autopilot: the rules alone, with no model call, note or state. decisions.ts and
 // autopilot.ts carry out what these say
@@ -23,14 +22,9 @@ const OPEN = /^other\b|\b(tweak|something else|adjust|change (it|something)|let 
 // judgeNext's note says "three" in words
 export const JUDGED_IN_A_ROW = 3
 
-// Full mode with a budget or a time limit: the run never pauses for a stall and resumes in the next session. Without a
+// Full mode with a budget or a time limit: the run never pauses for a stall. Without a
 // limit, Full keeps Auto's pauses, since nothing else would ever stop it
 export const freeRun = (s: Pick<Ph, 'mode'>, ap: Pick<Autopilot, 'budget' | 'hours'>) => s.mode === 'full' && !!(ap.budget || ap.hours)
-
-// Only Full goes on with a run its last session left, and only where the judges decide may a product owner start: it
-// asks for their choices, which in Ask me or Off would be the person's
-export const mayResume = (mode: Mode) => mode === 'full'
-export const mayStartProductOwner = (mode: Mode) => judgesAct(mode)
 
 type Reply = { label?: string | undefined; description?: string | undefined; action?: string | undefined }
 // A question and its replies; multi: more than one reply may be picked
@@ -54,17 +48,9 @@ export function whoDecides(s: { mode: Mode; judgedRun: number; piloting: boolean
 // The judges' winner may be pressed for the person only where it is a plain reply: an app action only Full may take
 export const mayPress = (mode: Mode, action: string | undefined) => !action || mode === 'full'
 
-// What a stall comes to. idle: cycles that changed nothing or ticked nothing: the product owner sets its goal aside,
-// the task pauses (Auto, Ask me, and Full without a limit) or goes on with another approach (a Full free run).
-// scout: the product owner proposed no goals twice. asides: three goals in a row set aside
-export function onStall(ap: Autopilot, mode: Mode, kind: 'idle' | 'scout' | 'asides') {
-  const free = freeRun({ mode }, ap)
-  if (kind === 'idle') return ap.role === 'product' ? ('setAside' as const) : free ? ('retry' as const) : ('pause' as const)
-  return (kind === 'scout' ? ap.stall >= 1 : (ap.asides ?? 0) >= 3) && !free ? ('pause' as const) : ('retry' as const)
-}
-// A second claim of done in a row on a finished roadmap, against the judges' open points: the product owner and a
-// free run move on with the points noted, the rest pause for the person
-export const onRepeatedClaim = (ap: Autopilot, mode: Mode) => (ap.role === 'product' || freeRun({ mode }, ap) ? ('finish' as const) : ('pause' as const))
+// A second claim of done in a row on a finished roadmap, against the judges' open points: a free run moves on with the
+// points noted, the rest pause for the person
+export const onRepeatedClaim = (ap: Autopilot, mode: Mode) => (freeRun({ mode }, ap) ? ('finish' as const) : ('pause' as const))
 
 // A turn that must not go on: you interrupted it, or the budget or the time limit is spent
 export function haltFor(ap: Autopilot, cost: number, now: number, aborted: boolean) {
@@ -75,7 +61,7 @@ export function haltFor(ap: Autopilot, cost: number, now: number, aborted: boole
 }
 
 // What the autopilot does after a task turn: read its AUTOPILOT: line and the roadmap's counts, then send the next
-// cycle, put a claim of done to the judges, pause, or (the product owner) set the goal aside. patch: the counts to
+// cycle, put a claim of done to the judges, or pause. patch: the counts to
 // keep; retry: a stall that goes on with another approach, its why and the counts to start again, applied before the
 // action; claim: what a DONE claim said
 export function nextCycle(ap: Autopilot, mode: Mode, turn: { answer: string; changed: boolean; done: number; total: number }) {
@@ -93,15 +79,13 @@ export function nextCycle(ap: Autopilot, mode: Mode, turn: { answer: string; cha
   const out = { patch, claim, allTicked, retry: null as { why: string; patch: { stall: number; stuck: number } } | null }
   // Cycles that change nothing pause the task: it is spinning. Cycles that change code without ticking a milestone are
   // work, so the task goes on (told past two to split the milestone or change approach), but not without end: code
-  // churned for twelve cycles with nothing ticked is no progress either. The product owner, which has other goals to
-  // build, sets such a goal aside after six. A DONE claim on a fully ticked roadmap goes to the judges first: checking
+  // churned for twelve cycles with nothing ticked is no progress either. A DONE claim on a fully ticked roadmap goes to the judges first: checking
   // finished work changes nothing
-  const limit = ap.role === 'product' ? 6 : 12
+  const limit = 12
   const spinning = stall >= 3
   if (!(claimsDone && allTicked) && (spinning || stuck >= limit)) {
     const why = spinning ? 'three cycles in a row changed nothing' : `${limit} cycles without a milestone ticked (on: ${next || 'the next milestone'})`
-    const stalled = onStall({ ...ap, ...patch }, mode, 'idle')
-    if (stalled !== 'retry') return { ...out, action: stalled, why }
+    if (!freeRun({ mode }, ap)) return { ...out, action: 'pause' as const, why }
     // Full: no pause; the counts start again and the next cycle is told to take another approach
     out.retry = { why, patch: { stall: 0, stuck: 2 } }
   }

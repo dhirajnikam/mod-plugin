@@ -40,12 +40,10 @@ Every tab opens on one plain sentence of what is happening and the few things yo
 Around the prompt: a Progress and Context band, a spinner that says what is happening, and tool activity as cards in
 the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 
-- **[Autopilot](docs/autopilot.md)**, in two roles. **Task**: give it a goal, and an optional budget and time limit.
-  Claude writes a roadmap of checkable milestones and works through them, testing each, each cycle told what the
-  earlier ones did, until the judges agree every one is done. **Product owner**: give it a vision; each round it
-  studies the product and where its field is going, the judges pick the next goal from its options, and the task
-  builds it. Both pause for you on anything hard to undo, unless you opt into **Full** mode with a budget or time
-  limit: then the run goes on by itself, pushes and merges its pull request, and resumes in the next session.
+- **[Autopilot](docs/autopilot.md)**: give it a goal, and an optional budget and time limit. Claude writes a roadmap
+  of checkable milestones and works through them, testing each, each cycle told what the earlier ones did, until the
+  judges agree every one is done. It pauses for you on anything hard to undo, unless you opt into **Full** mode with a
+  budget or time limit: then the run goes on by itself and pushes and merges its pull request, until its session ends.
 - **[Judges](docs/judges.md)**: when Claude asks you something, a panel of 3 to 9 model judges, each with its own point
   of view, votes. In Auto mode a clear winner answers; anything that publishes, pushes, deletes or touches settings
   comes to you.
@@ -59,7 +57,6 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 | `/cockpit tickets <jira\|notion> [project \| none]` | connect and list the projects, or set this repository's project and list its tickets |
 | `/cockpit ticket <KEY>` | one Jira ticket: a short summary, the work on existing features, and what is new |
 | `/cockpit task [$budget] [hours h] <goal>` | work on a goal until the judges agree it is done (`autopilot` is the same); `stop`, `resume` |
-| `/cockpit product [$budget] [hours h] <vision>` | lead the product toward a vision, goal after goal, the judges choosing each; `stop`, `resume` |
 | `/cockpit run <agents> [-- task]` | run [the experts](docs/agents.md#the-experts) at once: planner, builder, reviewer, prover, breaker, scribe |
 | `/cockpit test` | run the Verify pipeline now |
 | `/cockpit explain` | Claude writes (or refreshes) a [codebase guide](docs/overview.md#codebase-guide) at `docs/CODEBASE.md` that you can then ask it to change |

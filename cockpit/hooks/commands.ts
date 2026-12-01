@@ -22,18 +22,13 @@ const HOURS = /^\d+(\.\d+)?h$/
 export async function runCockpitCommand($: $, args: string, origin = '') {
   const words = args.trim().split(/\s+/)
   const [verb = '', arg = ''] = words
-  // The autopilot's two roles: task (also `autopilot`) works on one goal until it is achieved; product leads the
-  // product toward a vision, goal after goal, the judges choosing each
-  if (verb === 'autopilot' || verb === 'task' || verb === 'product') {
-    const product = verb === 'product'
-    const name = product ? 'Product owner' : 'Autopilot'
+  // The autopilot: task (also `autopilot`) works on one goal until it is achieved
+  if (verb === 'autopilot' || verb === 'task') {
     const rest = words.slice(1)
-    // stop and resume alone are commands ("task stop using jquery" is a goal), and act only on a run of this role
+    // stop and resume alone are commands ("task stop using jquery" is a goal)
     if (rest.length === 1 && (rest[0] === 'stop' || rest[0] === 'resume')) {
-      const ap = (await look($)).autopilot
-      if (ap && (ap.role ?? 'task') !== (product ? 'product' : 'task')) return { text: `The run is ${ap.role === 'product' ? 'the product owner: /cockpit product' : 'a task: /cockpit task'} ${rest[0]}` }
-      if (rest[0] === 'stop') return (await stopAutopilot($, 'stopped', 'you stopped it'), { text: `${name} stopped.` })
-      return (await resumeAutopilot($), { text: `${name} resumed.` })
+      if (rest[0] === 'stop') return (await stopAutopilot($, 'stopped', 'you stopped it'), { text: 'Autopilot stopped.' })
+      return (await resumeAutopilot($), { text: 'Autopilot resumed.' })
     }
     // The first $budget and the first hours count; every word shaped like either is left out of the goal
     const budget = Number(rest.find(w => BUDGET.test(w))?.slice(1) ?? 0)
@@ -41,14 +36,12 @@ export async function runCockpitCommand($: $, args: string, origin = '') {
     const goal = rest.filter(w => !BUDGET.test(w) && !HOURS.test(w)).join(' ').trim()
     if (!goal)
       return {
-        text: product
-          ? 'Usage: /cockpit product [$budget] [hours h] <vision>, e.g. /cockpit product $50 12h the fastest offline-first notes app. Each round it studies the product and its field, the judges pick the next goal, and the task builds it. /cockpit product stop · resume'
-          : `Usage: /cockpit ${verb} [$budget] [hours h] <goal>, e.g. /cockpit ${verb} $20 4h add offline sync. Leave out the budget and hours to run until it is done. /cockpit ${verb} stop · resume`,
+        text: `Usage: /cockpit ${verb} [$budget] [hours h] <goal>, e.g. /cockpit ${verb} $20 4h add offline sync. Leave out the budget and hours to run until it is done. /cockpit ${verb} stop · resume`,
       }
-    const no = await startAutopilot($, goal, budget, hours, product ? 'product' : 'task')
+    const no = await startAutopilot($, goal, budget, hours)
     if (no) return { text: no }
     await showTab($, 'overview')
-    return { text: `${name}: ${goal}${budget ? ` · $${budget}` : ' · no budget'}${hours ? ` · ${hours}h` : ''}` }
+    return { text: `Autopilot: ${goal}${budget ? ` · $${budget}` : ' · no budget'}${hours ? ` · ${hours}h` : ''}` }
   }
   if (verb === 'ticket') {
     const text = await ticketCommand($, arg)

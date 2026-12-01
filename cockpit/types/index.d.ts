@@ -134,18 +134,8 @@ export type Autopilot = {
   // Milestones ticked and in all, read from .cockpit/roadmap.md after each cycle
   done: number
   total: number
-  // Task: works on one goal until it is achieved. Product owner: picks each next goal from where the product and its
-  // field are going, by the judges' vote, and has Task build it, round after round (absent: task)
-  role?: 'task' | 'product'
   // When the current goal started: its cycles' memory and the judges' evidence count from here (absent: at)
   goalAt?: number
-  // Product owner: the vision it leads toward, its round, and whether it is scouting the next goal or building one
-  vision?: string
-  round?: number
-  phase?: 'scout' | 'build'
-  // Goals the product owner has had built, oldest first, and goals set aside in a row (three pause it)
-  shipped?: string[]
-  asides?: number
   // Cycles in a row with no milestone ticked; past two the prompt asks for another approach, at four it pauses
   stuck?: number
   // What the judges said was missing at the last done-check, carried into the next cycle; and DONE claims in a row
@@ -371,9 +361,8 @@ export type Ph = {
     // The run (an agent id) or team agent (type:<type>) being run again with your instructions, and those instructions
     rerunFor: string
     rerunText: string
-    // The autopilot form: open, its role (task or product owner), and its goal, budget and hours as typed
+    // The autopilot form: open, and its goal, budget and hours as typed
     apOpen?: boolean
-    apRole?: 'task' | 'product'
     apGoal?: string
     apBudget?: string
     apHours?: string

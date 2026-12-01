@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Autopilot, Ph } from '../types'
-import { whoDecides, mayPress, onStall, onRepeatedClaim, haltFor, nextCycle, mayResume, mayStartProductOwner } from '../hooks/judges/policy'
+import { whoDecides, mayPress, onRepeatedClaim, haltFor, nextCycle } from '../hooks/judges/policy'
 
 // Who decides, per mode: each row is a mode and what it must give, Auto, Ask me, Off and Full, edge cases first
 type Mode = Ph['mode']
@@ -63,32 +63,13 @@ test('who answers the next-step box, per mode', async () => {
   for (const [got, want] of checks) expect(got).toBe(want)
 })
 
-test('which modes resume a run and start a product owner', async () => {
-  expect(modes.map(m => mayResume(m)).join()).toBe('false,false,false,true')
-  expect(modes.map(m => mayStartProductOwner(m)).join()).toBe('true,false,false,true')
-})
-
-test('a stall comes to the same in each mode', async () => {
+test('a repeated claim of done, and the limits, per mode', async () => {
   const lim = { budget: 5 }
   const task = ap()
-  const product = ap({ role: 'product' })
   const checks: [unknown, unknown][] = [
-    // Idle cycles: the task pauses, but goes on in Full with a limit; the product owner sets the goal aside
-    [modes.map(m => onStall(task, m, 'idle')).join(), 'pause,pause,pause,pause'],
-    [modes.map(m => onStall(ap(lim), m, 'idle')).join(), 'pause,pause,pause,retry'],
-    [modes.map(m => onStall(product, m, 'idle')).join(), 'setAside,setAside,setAside,setAside'],
-    // No goals proposed: the second time pauses, but not in a Full free run
-    [modes.map(m => onStall(ap({ stall: 0 }), m, 'scout')).join(), 'retry,retry,retry,retry'],
-    [modes.map(m => onStall(ap({ stall: 1 }), m, 'scout')).join(), 'pause,pause,pause,pause'],
-    [modes.map(m => onStall(ap({ stall: 1, ...lim }), m, 'scout')).join(), 'pause,pause,pause,retry'],
-    // Three goals set aside in a row
-    [modes.map(m => onStall(ap({ asides: 2 }), m, 'asides')).join(), 'retry,retry,retry,retry'],
-    [modes.map(m => onStall(ap({ asides: 3 }), m, 'asides')).join(), 'pause,pause,pause,pause'],
-    [modes.map(m => onStall(ap({ asides: 3, hours: 2 }), m, 'asides')).join(), 'pause,pause,pause,retry'],
-    // A second claim of done: the product owner and a Full free run move on
+    // A second claim of done: a Full free run moves on
     [modes.map(m => onRepeatedClaim(task, m)).join(), 'pause,pause,pause,pause'],
     [modes.map(m => onRepeatedClaim(ap(lim), m)).join(), 'pause,pause,pause,finish'],
-    [modes.map(m => onRepeatedClaim(product, m)).join(), 'finish,finish,finish,finish'],
     // Limits: an interrupt, the budget, the hours
     [haltFor(task, 0, 0, true)?.status, 'paused'],
     [haltFor(ap(lim), 6, 0, false)?.why, 'the $5 budget is spent'],
@@ -110,15 +91,13 @@ test('the next cycle follows the turn, per mode', async () => {
     [c.action, 'send'],
     // A reworded next, nothing changed: a stall, and the previous next kept
     [JSON.stringify(nextCycle(ap({ next: 'old', done: 1, total: 2 }), 'auto', turn('no line', { done: 1, total: 2 })).patch), '{"next":"old","stall":1,"stuck":1,"done":1,"total":2}'],
-    // Three idle cycles: pause, retry in a Full free run, set aside for the product owner
+    // Three idle cycles: pause, retry in a Full free run
     [modes.map(m => act(idle, m, stale)).join(), 'pause,pause,pause,pause'],
     [modes.map(m => act({ ...idle, budget: 9 }, m, stale)).join(), 'pause,pause,pause,send'],
     [nextCycle({ ...idle, budget: 9 }, 'full', stale).retry?.patch.stuck, 2],
-    [modes.map(m => act({ ...idle, role: 'product' }, m, stale)).join(), 'setAside,setAside,setAside,setAside'],
-    // Twelve cycles of changed code with nothing ticked (six for the product owner) is no progress either
+    // Twelve cycles of changed code with nothing ticked is no progress either
     [modes.map(m => act(ap({ stuck: 11 }), m, turn('', { changed: true }))).join(), 'pause,pause,pause,pause'],
     [act(ap({ stuck: 10 }), 'auto', turn('', { changed: true })), 'send'],
-    [act(ap({ stuck: 5, role: 'product' }), 'auto', turn('', { changed: true })), 'setAside'],
     // A claim of done goes to the judges, and a claim on a fully ticked roadmap is no stall
     [modes.map(m => act(ap(), m, turn('AUTOPILOT: DONE all pass', { changed: true, done: 2, total: 2 }))).join(), 'judgeDone,judgeDone,judgeDone,judgeDone'],
     [nextCycle(ap(), 'auto', turn('AUTOPILOT: DONE all pass', { done: 2, total: 2 })).claim, 'all pass'],
