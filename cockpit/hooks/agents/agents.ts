@@ -6,7 +6,8 @@ import { saveHistory, summary } from '../core/history'
 import { tellDone } from '../core/notify'
 import { cockpitDir } from '../core/repos'
 import { plural } from '../core/text'
-import { workChanged } from '../git/work-changed'
+import { refreshRepo, decideCommit } from '../git/git'
+import { afterChange } from '../git/git-form'
 import { importers, memoryKey } from '../memory/memory'
 import { updateMemory } from '../memory/memory-io'
 import { expertName, agentName, EXPERTS, similarRuns, recallOf, PIPELINES, parseReport, reportPart, verifyState, parseCases, AGENT_TYPES, TESTERS, shortType, passedOf } from '../core/experts'
@@ -514,4 +515,18 @@ export async function stopAgent($: $, id: string, quiet = false) {
   const at = await $.clock.now()
   if (ok) await set($, s => ({ agents: s.agents.map(a => (a.id === id && a.status === 'running' ? { ...a, status: 'stopped', endedAt: at, log: [...a.log, { at, t: 'Stopped by you' }] } : a)), pipeline: s.pipeline?.agentId === id ? null : s.pipeline }))
   if (!quiet || !ok) await toast($, ok ? 'Stopped the agent' : `Could not stop it: ${'deny' in r && r.deny ? r.deny : ('text' in r && r.text) || ''}`)
+}
+
+// What follows a change (here beside startPipeline, which it starts and whose pass calls it, so the two need no import cycle), once, for the turn's end, an agent's end and the Verify experts' pass: Verify, the repo read
+// again (a turn's was, a moment ago), the commit by the Git settings, then the history (not after the experts' pass,
+// whose run the agent's end or the turn's saves)
+export async function workChanged($: $, o: { by: 'turn' | 'agent' | 'verify'; changed?: boolean; passed?: boolean }) {
+  const s = await look($)
+  const d = afterChange({ ...o, commitMode: s.git.commitMode, autoWhen: s.git.autoWhen, autoVerify: s.autoVerify })
+  if (d.verify) await startPipeline($, 'verify')
+  if (d.commit) {
+    if (o.by !== 'turn') await refreshRepo($)
+    await decideCommit($)
+  }
+  if (o.by !== 'verify') await saveHistory($)
 }
