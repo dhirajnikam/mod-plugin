@@ -1,11 +1,12 @@
 import type { $ } from '../core/core'
-import { repoRoot, cockpitDir, SKIP } from '../core/repos'
+import { repoRoot, cockpitDir, gitRun, SKIP } from '../core/repos'
 import { isCode, parseImports, resolveImport, factsOf, filesSig, featurePrompt, parseFeatures, memoryKey, importers, memoryMarkdown, adoptFiles } from './memory'
 import { set, toast, look } from '../core/core'
 
 // Every path git knows under a folder (the session's when none is given): tracked and untracked, ignored left out
-function lsFiles($: $, cwd?: string) {
-  return $.process.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd ? { cwd } : {}).catch(e => ({ exitCode: 1, stdout: '', stderr: String(e) }))
+// ('' is gitRun's session folder, as before: not the repository's top, which the Activity tree's paths are not from)
+async function lsFiles($: $, cwd = '') {
+  return (await gitRun($, cwd, 60_000))(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {})
 }
 
 // The project's paths: git's view (tracked and untracked, ignored left out), or a shallow walk outside a repository

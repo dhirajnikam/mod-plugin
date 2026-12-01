@@ -1,5 +1,6 @@
 // The codebase memory: which source file imports which, the features (folders) they make up, and what a change
 // to one file reaches. Pure: memory-io.ts reads the files and keeps the result; every path is from the repository root.
+import type { Ph } from '../../types'
 
 const CODE = /\.(m?[jt]sx?|cjs|dart|py|css|scss|vue|svelte)$/i
 const SKIP = /(^|\/)(node_modules|dist|build|out|\.next|coverage|vendor|\.venv|venv|__pycache__)\//
@@ -230,6 +231,11 @@ export function recall(files: Files, named: Named[], facts: Record<string, { exp
     `Cockpit's memory recalls these parts of the codebase for this prompt. Check them first: open the page, then the files it names.`,
     ...scored.map(({ f, slug }) => `- ${f.name} (.cockpit/memory/${slug}.md): ${f.files.slice(0, 6).join(', ')}${f.files.length > 6 ? ', …' : ''}${f.usedBy.length ? `; used by ${f.usedBy.slice(0, 4).join(', ')}` : ''}`),
   ].join('\n')
+}
+
+// What a prompt brings to mind, to go beside it so Claude checks those features first
+export function cueFor(m: Ph['memory'], ops: Ph['ops'], prompt: string) {
+  return Object.keys(m.files).length ? recall(m.files, m.features ?? [], m.facts ?? {}, prompt, ops.slice(-30).map(o => memoryKey(m.files, o.path)).filter(Boolean)) : ''
 }
 
 // The named features kept up with the files as they are now, so a file that comes or goes needs no model to name them

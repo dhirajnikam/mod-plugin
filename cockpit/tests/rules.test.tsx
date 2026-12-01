@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { openMore, ok, posix } from './more'
+import { openMore, ok, posix, repoGit } from './more'
 import { changeHook, hookRows, changePerm, permRows, ruleLines, changeRule, parseSettings, mcpRows, changeMcp, skillOf, setInvocation, skillListed, importsOf, resolveMemory, memoryStarts, startupLoad } from '../hooks/rules/rules'
 import type { MemoryRead } from '../hooks/rules/rules'
 
@@ -68,8 +68,7 @@ test('the Rules tab adds, edits and deletes hooks, rules and instructions, and n
   })
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    if (cmd === 'git rev-parse --show-toplevel') return ok('/repo\n')
-    return ok('')
+    return repoGit(cmd) ?? ok('')
   })
   on('command.run', async () => ({ text: '' }))
   await $.command.run({ command: 'cockpit', args: 'tab rules' } as never)
@@ -180,7 +179,7 @@ test('the Rules tab lists the MCP servers of every scope, changes only .mcp.json
   on('fs.write', async (_: unknown, e: any) => (writes.push(posix(e.path)), (disk[posix(e.path)] = e.text), { value: undefined }))
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    return cmd === 'git rev-parse --show-toplevel' ? ok('/repo\n') : ok('')
+    return repoGit(cmd) ?? ok('')
   })
   on('command.run', async () => ({ text: '' }))
   await $.command.run({ command: 'cockpit', args: 'tab rules' } as never)
@@ -379,7 +378,7 @@ test("the Rules tab lists each scope's skills and switches one between Claude lo
   on('fs.write', async (_: unknown, e: any) => (writes.push(posix(e.path)), (disk[posix(e.path)] = e.text), { value: undefined }))
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    return cmd === 'git rev-parse --show-toplevel' ? ok('/repo\n') : ok('')
+    return repoGit(cmd) ?? ok('')
   })
   on('command.run', async () => ({ text: '' }))
   await $.command.run({ command: 'cockpit', args: 'tab rules' } as never)
@@ -549,7 +548,7 @@ test('the Rules tab shows what loads every session, from the real files and thei
   on('fs.write', async (_: unknown, e: any) => (writes.push(posix(e.path)), (disk[posix(e.path)] = e.text), { value: undefined }))
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    return cmd === 'git rev-parse --show-toplevel' ? ok('/repo\n') : ok('')
+    return repoGit(cmd) ?? ok('')
   })
   on('command.run', async () => ({ text: '' }))
   await $.command.run({ command: 'cockpit', args: 'tab rules' } as never)

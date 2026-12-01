@@ -1,17 +1,17 @@
 import type { Agent } from '../../types'
 import type { $ } from '../core/core'
 import { look, set, toast } from '../core/core'
-import { repoRoot } from '../core/repos'
+import { repoRun, repoRoot } from '../core/repos'
 import { firstLine, plural, slashed } from '../core/text'
 import { refreshRepo } from '../git/git'
 import { snapshot } from '../git/turns'
-import { turnRun } from '../git/turns-io'
+import { plainType, twinRegistered, twinFor, takeIsolation, nextWorktreeId, ownStarted, twinStarted, waitFor } from './registry'
 import { WORKTREE_COMMANDS, worktreeFor, worktreeRef, fillArgs, parseStat, C_LOCALE, applyRefusal, pickIsolated } from './worktrees'
 
 // An agent's own worktree, made before it starts: from HEAD, under the git folder, on a branch of its own. Why not,
 // when it cannot be made (no commit yet, the add refused), so the agent runs in your tree instead
 async function makeWorktree($: $, id: string): Promise<{ path: string; branch: string; base: string } | { error: string }> {
-  const run = await turnRun($)
+  const run = await repoRun($)
   const root = (await repoRoot($)) || '.'
   const head = await run(WORKTREE_COMMANDS.head, {})
   if (head.exitCode !== 0 || !head.stdout.trim()) return { error: 'the repository has no commit yet' }
@@ -38,9 +38,9 @@ export async function measureWorktree($: $, agentId: string) {
     return null
   }
   if (!w || w.removed || !w.path) return null
-  const snap = await snapshot(worktreeRef(w.path), await turnRun($, w.path))
+  const snap = await snapshot(worktreeRef(w.path), await repoRun($, w.path))
   if (!snap.commit) return null
-  const run = await turnRun($)
+  const run = await repoRun($)
   const st = parseStat((await run(fillArgs(WORKTREE_COMMANDS.stat, { base: w.base, snap: snap.commit }), {})).stdout)
   await set($, s => ({ agents: s.agents.map(a => (a.id === agentId && a.worktree ? { ...a, worktree: { ...a.worktree, snap: snap.commit, files: st.files, add: st.add, del: st.del } } : a)) }))
   return { snap: snap.commit, ...st }
@@ -57,7 +57,7 @@ export async function bringBack($: $, agentId: string) {
   const m = (await measureWorktree($, agentId)) ?? (w.snap && w.files ? { snap: w.snap, files: w.files, add: w.add ?? 0, del: w.del ?? 0 } : null)
   if (!m) return toast($, 'Not brought back: its worktree could not be read')
   if (!m.files.length) return toast($, 'Nothing to bring back: the agent changed no files')
-  const run = await turnRun($)
+  const run = await repoRun($)
   const patch = (await run(fillArgs(WORKTREE_COMMANDS.diff, { base: w.base, snap: m.snap }), {})).stdout
   const check = await run(WORKTREE_COMMANDS.check, C_LOCALE, patch)
   if (check.exitCode !== 0) {
@@ -77,7 +77,7 @@ export async function removeWorktree($: $, agentId: string) {
   const w = ag?.worktree
   if (!w || w.removed) return
   if (ag.status === 'running') return toast($, 'Not removed: the agent is still working in it')
-  const run = await turnRun($)
+  const run = await repoRun($)
   const r = await run(fillArgs(WORKTREE_COMMANDS.remove, { path: w.path }), {})
   if (r.exitCode !== 0) {
     // Deleted by hand already: git's record of it is pruned, and once git lists it no more it counts as removed
@@ -91,20 +91,20 @@ export async function removeWorktree($: $, agentId: string) {
 // A worktree made for a start that never happened: removed, and its branch with it. `branch -d` refuses a branch with a
 // commit of its own, so nothing anyone made is lost
 async function dropWorktree($: $, w: { path: string; branch: string }) {
-  const run = await turnRun($)
+  const run = await repoRun($)
   await run(fillArgs(WORKTREE_COMMANDS.remove, { path: w.path }), {})
   await run(fillArgs(WORKTREE_COMMANDS.dropBranch, { branch: w.branch }), {})
 }
 // The worktrees git knows of, with their branches (`git worktree list --porcelain`), paths with forward slashes and no
 // slash at the end
 async function listWorktrees($: $): Promise<{ path: string; branch: string; head: string }[]> {
-  const run = await turnRun($)
+  const run = await repoRun($)
   const out = (await run(WORKTREE_COMMANDS.list, {})).stdout
   return out.split(/\n\n+/).map(b => ({ path: slashed(b.match(/^worktree (.+)$/m)?.[1] ?? ''), branch: (b.match(/^branch refs\/heads\/(.+)$/m)?.[1] ?? ''), head: b.match(/^HEAD (\w+)$/m)?.[1] ?? '' })).filter(w => w.path)
 }
 // Before an isolated twin starts: the commit it starts from, and the worktrees there already, to tell its own from them
 async function beforeIsolated($: $): Promise<{ base: string; before: string[] } | null> {
-  const run = await turnRun($)
+  const run = await repoRun($)
   const head = (await run(WORKTREE_COMMANDS.head, {})).stdout.trim()
   if (!head) return null
   return { base: head, before: (await listWorktrees($)).map(w => w.path) }
@@ -126,44 +126,33 @@ async function findIsolated($: $, agentId: string) {
 // Claude Code's own worktree isolation lives on an agent's definition (`isolation: 'worktree'`), not on a start: so for
 // each type Cockpit defines (its experts, the agents you made, a general-purpose one) it registers a twin that runs
 // isolated, and a ticked start of that type starts the twin. Claude Code then makes the worktree; Cockpit finds it
-const isolatedTwin = new Map<string, string>()
-// And back: a twin's own type, so its row, its name, a pipeline's links and Rerun treat it as the agent it is
-const twinOf = new Map<string, string>()
-export function plainType(type: string) {
-  return twinOf.get(type) ?? type
-}
 // A twin's definition: the agent's own, renamed and isolated
-export function twinSpec<S extends { name: string; description: string }>(spec: S) {
+function twinSpec<S extends { name: string; description: string }>(spec: S) {
   return { ...spec, name: `${spec.name}-in-worktree`, description: `${spec.description} (in a worktree of its own)`, isolation: 'worktree' as const }
+}
+// What a start registers again for its type: the type's definition, or its twin's
+export function agentSpec<S extends { name: string; description: string }>(type: string, spec: S) {
+  return plainType(type) === type ? spec : twinSpec(spec)
 }
 export async function registerIsolated($: $, type: string, spec: { name: string; description: string; prompt: string; model?: string; tools?: readonly string[] }) {
   const r = await $.agent.register(twinSpec(spec)).catch(() => null)
-  if (r?.agent) {
-    isolatedTwin.set(type, r.agent)
-    twinOf.set(r.agent, type)
-  }
+  if (r?.agent) twinRegistered(type, r.agent)
 }
 
 // How an agent's start gets its worktree: one Cockpit made (own), Claude Code's through the type's twin, or none
 type Plan = { own: { path: string; branch: string; base: string } } | { twin: string; base: string; before: string[]; release: () => void } | null
-// Twin starts one at a time: each one's before-list is taken, it starts, and its worktree is looked for, before the next.
-// The caller gives the turn back with the plan's release()
-let isolating: Promise<unknown> = Promise.resolve()
-function takeIsolation(): Promise<() => void> {
-  let release = () => {}
-  const mine = new Promise<void>(res => (release = res))
-  const turn = isolating.then(() => release)
-  isolating = isolating.then(() => mine)
-  return turn
+// What a start does with its plan: the twin to start in its type's place, the folder to start in, and the turn to give back
+export function startOf(wt: Plan) {
+  return { twin: wt && 'twin' in wt ? wt.twin : undefined, cwd: wt && 'own' in wt ? wt.own.path : undefined, release: wt && 'twin' in wt ? wt.release : () => {} }
 }
-// Counts the worktrees Cockpit made, for their ids
-let worktrees = 0
+// Twin starts take turns (the registry): each one's before-list is taken, it starts, and its worktree is looked for, before
+// the next. The caller gives the turn back with the plan's release()
 // With "In its own worktree" ticked, the worktree an agent starts in: made from HEAD on a branch of its own; none (and
 // a toast saying why) when it cannot be, so the agent runs in your tree. The id is the time and a count, never reused
 export async function worktreeToRun($: $, type: string): Promise<Plan> {
   if (!(await look($)).ui.agentWorktree) return null
   // Claude Code's own isolation, through the type's isolated twin
-  const twin = isolatedTwin.get(type)
+  const twin = twinFor(type)
   if (twin) {
     const release = await takeIsolation()
     const b = await beforeIsolated($).catch(() => null)
@@ -173,36 +162,26 @@ export async function worktreeToRun($: $, type: string): Promise<Plan> {
     return null
   }
   // A type Cockpit cannot redefine (another plugin's): a worktree Cockpit makes itself
-  const wt = await makeWorktree($, `ag${await $.clock.now()}-${++worktrees}`).catch(e => ({ error: String(e) }))
+  const wt = await makeWorktree($, `ag${await $.clock.now()}-${nextWorktreeId()}`).catch(e => ({ error: String(e) }))
   if ('error' in wt) {
     await toast($, `Runs in your tree: ${wt.error}`)
     return null
   }
   return { own: wt }
 }
-// Worktrees whose agent has no record yet, by the agent's id, or by the worktree's folder where the start gave no id
-const pendingWorktrees = new Map<string, NonNullable<Agent['worktree']>>()
-// Twins' worktrees whose start handed no id back, by twin type, oldest first: the twin's spawn event takes the next
-const pendingTwins = new Map<string, NonNullable<Agent['worktree']>[]>()
-// Twin agents whose spawn event came before their start could hand them a worktree, by twin type, oldest first
-const unmatchedTwins = new Map<string, string[]>()
 // A twin's worktree, made by Claude Code: nothing to undo on a refusal; otherwise the agent waits to have it found
 async function keepIsolated($: $, id: string | null, plan: { twin: string; base: string; before: string[] }) {
   if (id === null) return
   const w = { path: '', branch: '', base: plan.base, claude: true, before: plan.before }
-  // A start that hands no id back: a twin agent already seen without one takes it, else the twin's spawn event, by its
-  // type, picks it up; two such starts queue
-  if (!id) {
-    const waiting = unmatchedTwins.get(plan.twin)?.shift()
-    if (!waiting) return void pendingTwins.set(plan.twin, [...(pendingTwins.get(plan.twin) ?? []), w])
-    id = waiting
-  }
+  // The registry says whose it is: the id, or, where the start handed none back, a twin agent already seen without one,
+  // else the twin's spawn event, by its type, picks it up (two such starts queue)
+  const owner = twinStarted(id, plan.twin, w)
+  if (owner === null) return
+  id = owner
   if ((await look($)).agents.some(a => a.id === id)) await set($, s => ({ agents: s.agents.map(a => (a.id === id ? { ...a, worktree: w } : a)) }))
-  else pendingWorktrees.set(id, w)
+  else waitFor(id, w)
   await findIsolated($, id).catch(() => null)
 }
-// The folder each agent's spawn event named, for a worktree whose start handed no id back but whose event came first
-const spawnedIn = new Map<string, string>()
 // The agent it started for keeps it: by id, or, where the start hands no id back, by the folder its spawn event names;
 // one whose record is not made yet gets it when it is. A start that was refused (null), or handed to Claude (who starts
 // it in your tree), leaves no worktree or branch behind
@@ -211,17 +190,7 @@ export async function keepWorktree($: $, id: string | null, plan: Plan) {
   if ('twin' in plan) return keepIsolated($, id, plan)
   const wt = plan.own
   if (id === null) return dropWorktree($, wt)
-  const owner = id || spawnedIn.get(slashed(wt.path)) || ''
+  const owner = ownStarted(id, wt.path)
   if (owner && (await look($)).agents.some(a => a.id === owner)) await set($, s => ({ agents: s.agents.map(a => (a.id === owner ? { ...a, worktree: wt } : a)) }))
-  else pendingWorktrees.set(owner || slashed(wt.path), wt)
-}
-// An agent's record is being made: the worktree that waits for it, if one does, by its id, by the folder its spawn
-// named, or, for a new twin, the next queued for its type. A new twin with none waiting is noted, for its start to find
-export function takeWorktree(a: { id: string; type: string; cwd?: string }, isNew: boolean) {
-  if (a.cwd) spawnedIn.set(slashed(a.cwd), a.id)
-  const key = pendingWorktrees.has(a.id) ? a.id : a.cwd && pendingWorktrees.has(slashed(a.cwd)) ? slashed(a.cwd) : ''
-  const wt = key ? pendingWorktrees.get(key) : isNew ? pendingTwins.get(a.type)?.shift() : undefined
-  if (key) pendingWorktrees.delete(key)
-  if (isNew && !wt && twinOf.has(a.type)) unmatchedTwins.set(a.type, [...(unmatchedTwins.get(a.type) ?? []), a.id])
-  return wt
+  else waitFor(owner || slashed(wt.path), wt)
 }

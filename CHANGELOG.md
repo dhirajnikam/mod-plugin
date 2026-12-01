@@ -5,6 +5,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-01
+
+### Fixed
+- A subagent's task list is no longer lost when its first plan call comes just as its row is added: Cockpit now
+  holds the plan or applies it in one step.
+
+### Changed
+- Under the hood, the hooks module is reorganised into deeper modules: the flow lifecycle, an agent registry, the
+  judges' and autopilot's decision policy, one commit decision, and one git runner. Nothing you see changes; see
+  [docs/architecture.md](docs/architecture.md) and the decisions in [docs/adr/](docs/adr/).
+- Every git call now goes through one runner with a timeout, so none can hang a turn: a git command by the Git tab 10 minutes (a push or pull over a slow link), `git init` 30 seconds (it ran without a limit), finding the repository 10 seconds, the project's file list 60 seconds, and a found repository's branch and changes 30 seconds. The runner never throws; a git that cannot start answers as a failed command.
+
 ## [0.16.0] - 2026-12-01
 
 ### Added

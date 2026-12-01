@@ -1,9 +1,16 @@
 import type { $ } from '../core/core'
 import { set } from '../core/core'
-import { parseSteps } from './flows'
+import type { Flow } from '../../types'
+import { parseSteps, patchFlow } from './flows'
+import type { FlowAt } from './flows'
+
+// Patch the flow `at` names (see FlowAt): the one write to a flow that is nothing else's too
+export function onFlow($: $, at: FlowAt, fn: Partial<Flow> | ((f: Flow) => Partial<Flow>)) {
+  return set($, st => ({ flows: patchFlow(st.flows, at, fn) }))
+}
 
 export function pickFlow($: $, kind: string) {
-  return set($, st => ({ flows: st.flows.map((f, i) => (i === st.flows.length - 1 ? { ...f, kind } : f)) }))
+  return onFlow($, 'last', { kind })
 }
 
 // The steps of this prompt's task, written by a quick model in the background; the template stands until they come
@@ -18,5 +25,5 @@ export async function writeSteps($: $, flowId: string, task: string) {
     })
     .catch(() => null)
   const steps = r && r.isAnswered ? parseSteps(r.text) : []
-  if (steps.length >= 2) await set($, s => ({ flows: s.flows.map(f => (f.id === flowId ? { ...f, steps } : f)) }))
+  if (steps.length >= 2) await onFlow($, flowId, { steps })
 }

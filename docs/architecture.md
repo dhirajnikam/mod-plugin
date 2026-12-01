@@ -23,7 +23,7 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
   codebase, the feature map, the codebase guide), `rules/` (the Rules tab's files), `tickets/` (Jira and Notion
   through their MCP servers), `pane/` (the side pane, its header
   and the table of tabs), `ui/` (the pieces the tabs share) and `chat/` (the drawings around the chat). Beside
-  `register.tsx` sit `commands.ts` (the `/cockpit` command), `acts.ts` (the actions callable by name) and `turn-io.ts`
+  `register.tsx` sit `commands.ts` (the `/cockpit` command), `acts.ts` (the actions callable by name), `live.ts` (the live-figure timers) and `turn-io.ts`
   (a turn's start and end, which reach every feature). Where a feature has the pair, `x.ts` is its pure logic and
   `x-io.ts` its engine I/O; `x-tab.tsx` is its tab. `core/` imports
   nothing outside itself, and there are no import cycles.
@@ -31,7 +31,7 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
   Code lets an atom be used only in the file that declares it, so it is declared once, in `hooks/core/core.ts`;
   everything else reads the state with `look($)` and changes it with `set($, patch)` or `setUi($, uiPatch)`. `set()`
   also saves the preferences that outlast a session. A drawing reads the state; a change to it redraws the readers.
-- **Pure helpers** live apart so they can be tested without the engine: `flows/flows.ts` and `flows/tools.ts` (flows,
+- **Pure helpers** live apart so they can be tested without the engine: `flows/flows.ts` and `flows/tools.ts` (flows, the one place a flow is written, the turn lifecycle,
   progress, steps), `git/git-form.ts` and `git/graph.ts` (branch and commit patterns, the commit graph),
   `core/experts.ts` and `agents/pick.ts` (the experts, an agent's model and effort), `judges/judges.ts` (the judges'
   tally), `memory/memory.ts`, `memory/memory-map.ts` and `memory/tree.ts` (imports, features, impact, the feature map,
@@ -40,8 +40,15 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
 
 ## Events and where they are handled
 
-All hooks are registered from `register.tsx`; the `ui.render` hooks are in `chat/drawings.tsx` and `pane/full-pane.tsx`,
-which it calls, and the `/cockpit` command's work is in `commands.ts`.
+`register.tsx` registers the hooks in the order the engine runs them for one event. A feature that owns whole hooks
+exports a `hooks(on)`-style function that it calls at that place: `drawings` and `fullPane` (the `ui.render` hooks),
+`goal` (`flows/goal.ts`), `noVerdictHooks` (`core/no-verdict.ts`) and `ticketsConnect` (`tickets/tickets-io.ts`).
+`prompt.submit`, `turn.start` and `turn.complete` mix the flow's part with other features' calls, so they stay in
+`register.tsx` and call `flows/flow-hooks.ts` for which flow a turn belongs to (the turn book itself is
+`flows/turns.ts`, no engine I/O). The live-figure timers are `liveTimers` in `live.ts`, and the `/cockpit` command's
+work is in `commands.ts`. Module
+state of a feature is reset at the top of `register()`. `acts.ts` stays a `switch`: the engine accepts `$` only as the
+argument of a call to a named function, so a lookup table cannot dispatch it.
 
 | Event | What Cockpit does |
 |---|---|
@@ -74,7 +81,7 @@ Each tab is a `-tab.tsx` file in its feature's folder, its function called from 
 |---|---|---|
 | Overview (`pane/overview-tab.tsx`) | `Overview` | `progress()` from `flows/flows.ts`, `ringSvg()` and `neuralSvg()` from `ui/svg.ts`; `similarRuns()` from `core/experts.ts` for the agents |
 | Activity (`memory/activity-tab.tsx`) | `Files` | `FeatureMap`, `Memory` (impact and features), `tree()` from `memory/tree.ts`, `featureMapSvg()` from `memory/memory-map.ts` |
-| Agents (`agents/agents-tab.tsx`) | `Agents` | `Tracker` (an agent's task list), `AgentMap`, `agentGraph()` and `agentIconSvg()` from `agents/agents-view.ts`; starts go through `runExpert`, `startPipeline`, `spawnAgent` in `agents/agents.ts` |
+| Agents (`agents/agents-tab.tsx`) | `Agents` | `Tracker` (an agent's task list), `AgentMap`, `agentGraph()` and `agentIconSvg()` from `agents/agents-view.ts`; the start-to-spawn matching (twins, worktrees, early plans, own starts) is `agents/registry.ts`, engine-free, its state reset in `register()`; starts go through `runExpert`, `startPipeline`, `spawnAgent` in `agents/agents.ts` |
 | Git (`git/git-tab.tsx`) | `Git` | `History` (the graph), `AccountBox`, `Setup`, `Options`; git and gh calls in `git/git.ts`, `git/accounts.ts` and `git/pr.ts` |
 | Rules (`rules/rules-tab.tsx`) | `Rules` | `rules/rules.ts` for the changes; `loadRules`, `writeSettings`, `writeInstructions` in `rules/rules-io.ts` |
 | Tickets (`tickets/tickets-tab.tsx`) | `TicketsTab` | `tickets/tickets.ts` to read what the servers answer; `connect`, `refresh`, `pickProject`, `explain`, `workOn` in `tickets/tickets-io.ts`, the only callers of `$.mcp` |
@@ -88,7 +95,7 @@ in `chat/drawings.tsx`).
 ## The main paths through the code
 
 - **A prompt**: `prompt.submit` → `openFlow()` (a new flow, the repository read) → `writeSteps()` in the background →
-  each `tool.call` moves the flow → `turn.complete` closes it, measures the context, and may commit (`decideCommit()`)
+  each `tool.call` moves the flow → `turn.complete` closes it, measures the context, and may commit (`workChanged()`, which `afterChange()` guides)
   or start Verify.
 - **An agent**: started by you (`runExpert`, `startPipeline`), by Claude (the `Agent` tool), or handed to Claude
   (`handOff()`) → `agent.spawn` records it (`trackAgent()`) → its tool calls fill its log and tracker → its
@@ -96,8 +103,8 @@ in `chat/drawings.tsx`).
   (`advancePipeline()`), and starts its testers (`testAgent()`). Claude Code's own list (`syncAgents()`) catches the
   agents Cockpit did not see start.
 - **A decision**: `AskUserQuestion` or a `wrap_up` question → `judge()` scores its complexity, seats 3, 6 or 9
-  judges and tallies their votes → in Auto mode a clear winner answers; `RISKY`, `PERSONAL` and `OPEN` in `judges/decisions.ts`
-  decide what always comes to you.
+  judges and tallies their votes → in Auto mode a clear winner answers; `whoDecides()` in `judges/policy.ts` (with `RISKY`, `PERSONAL` and `OPEN`)
+  decides what always comes to you.
 - **The autopilot**: `startAutopilot()` sends cycle 1 → each main `turn.complete` calls `autopilotTurnEnd()`, which
   reads the `AUTOPILOT:` line, checks the limits and the stall count, puts a claim of done to the judges, and sends the
   next cycle (`sendCycle()`).

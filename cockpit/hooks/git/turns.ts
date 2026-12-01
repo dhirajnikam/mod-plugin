@@ -2,6 +2,7 @@
 // honoured) is kept as a commit under refs/cockpit/turns/<n>/ (<n>: the turn's id, its flow's), so a turn can be undone whatever made its changes:
 // Edit and Write, a shell command, a script, a subagent. The commit is built from a temporary index, so the working
 // tree, the real index and every branch stay exactly as they are.
+import type { Run } from '../core/repos'
 import { firstLine } from '../core/text'
 
 // The steps, as data: Cockpit runs them through $.process.run, and scripts/check_turn_undo.py reads this same list out
@@ -49,7 +50,6 @@ export const AUTHOR = { "GIT_AUTHOR_NAME": "Cockpit", "GIT_AUTHOR_EMAIL": "cockp
 // author:end
 
 type Step = { out?: string; run: string[]; when?: string; index?: boolean; author?: boolean; optional?: boolean }
-export type Run = (argv: string[], env: Record<string, string>, stdin?: string) => Promise<{ exitCode: number; stdout: string; stderr?: string }>
 
 // A command with each {name} filled from the values; a name with no value becomes ''
 export const fillArgs = (argv: string[], v: Record<string, string>) => argv.map(a => a.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? ''))

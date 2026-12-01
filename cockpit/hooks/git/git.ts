@@ -4,7 +4,8 @@ import { loadAccounts, ghUse, gh } from './accounts'
 import { base, firstLine } from '../core/text'
 import type { $ } from '../core/core'
 import { look, set, setUi, toast, note, claim, release } from '../core/core'
-import { repoRoot, git, repoInfo, prefsKey, moveSaved, branchOf, rediscover, SKIP } from '../core/repos'
+import { committedFlow } from '../flows/flows'
+import { repoRoot, git, gitRun, repoInfo, prefsKey, moveSaved, branchOf, rediscover, SKIP } from '../core/repos'
 import { TYPES, BASE_BRANCHES, parseCommit, baseFor, inferType, branchName, commitMsg } from './git-form'
 import { verifyState } from '../core/experts'
 import { INITIAL } from '../core/state'
@@ -135,7 +136,7 @@ export async function gitInit($: $, dir = '') {
   const s = await look($)
   const to = dir || s.ui.initDir || ''
   if (!to || !(s.initDirs ?? []).includes(to)) return toast($, 'Choose the folder to make a repository in first')
-  const r = await $.process.run(['git', 'init'], { cwd: to }).catch(e => ({ exitCode: 1, stdout: '', stderr: String(e) }))
+  const r = await (await gitRun($, to))(['git', 'init'], {})
   await toast($, r.exitCode === 0 ? `Initialised a git repository in ${to}` : `git init failed: ${firstLine(r)}`)
   if (r.exitCode === 0) await setUi($, { initDir: '' })
   await rereadGit($)
@@ -205,12 +206,11 @@ export async function commit($: $, auto: boolean, plan?: Pending) {
   }
   await set($, st => ({
     commits: [{ sha, auto, msg, meta: [br, `${files.length} files`, ...extra].join(' · ') }, ...st.commits].slice(0, 30),
-    flows: st.flows.map((f, i) => (i === st.flows.length - 1 ? { ...f, commit: sha, reached: f.reached.includes('Commit') ? f.reached : [...f.reached, 'Commit'] } : f)),
     staged: {},
     pending: null,
     // The next commit starts from a fresh subject; the branch now is the checkout's
     git: { ...st.git, subject: '', body: '', branch: '' },
-    reached: st.reached.includes('Commit') ? st.reached : [...st.reached, 'Commit'],
+    ...committedFlow(st, sha),
   }))
   await toast($, `${auto ? 'Auto-committed' : 'Committed'} ${sha}${extra.length ? ` · ${extra.join(' · ')}` : ''}`)
   await note($, `⎇ ${auto ? 'Auto-committed' : 'Committed'} ${sha} · ${msg}`)
@@ -237,16 +237,15 @@ export async function skipPending($: $) {
   await set($, { pending: null })
 }
 
-// What happens to this turn's changes, by the chosen commit mode
-export async function decideCommit($: $) {
+// What happens to this turn's changes: how is afterChange()'s decision, 'commit' or 'propose'
+export async function decideCommit($: $, how: 'commit' | 'propose') {
   // A commit you pressed is still running: this turn's changes wait for the next turn's end rather than race it on
   // the same files (and a press during this one is refused)
   if (!(await claim($, 'commit', 'Committing'))) return
   try {
     await suggestCommit($)
-    const s = await look($)
-    if (s.git.commitMode === 'auto') await commit($, true)
-    else if (s.git.commitMode === 'ask') await proposeCommit($)
+    if (how === 'commit') await commit($, true)
+    else await proposeCommit($)
   } finally {
     await release($, 'commit')
   }

@@ -1,11 +1,11 @@
-import type { Flow, Autopilot, Ph } from '../../types'
+import type { Flow, Autopilot } from '../../types'
 import type { $ } from '../core/core'
 import { look, toast, set, note, submitPrompt } from '../core/core'
 import { cockpitDir, git } from '../core/repos'
 import { slug } from '../core/text'
-import { judge, openDecision, reasonsFor, parseOptions, judgeNext } from './decisions'
+import { judge, openDecision, reasonsFor, parseOptions, judgeNext, decideSplit } from './decisions'
 import { tally } from './judges'
-import { judgesAct } from '../core/modes'
+import { freeRun, haltFor, nextCycle, onStall, onRepeatedClaim, mayResume, mayStartProductOwner } from './policy'
 
 // The autopilot, in two roles. Task: Claude works on one goal, cycle after cycle, each cycle a turn Cockpit sends, until
 // the judges agree it is achieved. Product owner: each round it studies the product and where its field is going,
@@ -16,9 +16,6 @@ import { judgesAct } from '../core/modes'
 // The rule both roles' prompts carry. Full: a run with a limit goes on its own, pushes and merges included
 const SAFETY = '- Never push, publish, deploy, delete branches, or change settings, permissions or credentials. If the next step needs one of those, ask, and stop the cycle there.'
 const FULL_SAFETY = '- Commit your work, push this branch, open a pull request, and merge it once its checks pass. Never force-push, delete branches, deploy, publish a release, or change settings, permissions or credentials: if a step needs one, leave it, note it in the roadmap as left for the person, and go on with the rest. Ask the person nothing.'
-// Full mode with a budget or a time limit: the run never pauses for a stall and resumes in the next session. Without a
-// limit, Full keeps Auto's pauses, since nothing else would ever stop it
-export const freeRun = (s: Pick<Ph, 'mode'>, ap: Pick<Autopilot, 'budget' | 'hours'>) => s.mode === 'full' && !!(ap.budget || ap.hours)
 const taskRules = (free: boolean) => `How the task runs:
 - The roadmap lives in .cockpit/roadmap.md (git-ignored): milestones as "- [ ] <milestone>: <acceptance criteria a test or command can check>", under its title line, which you keep as it is. If it has no milestones yet, study the codebase and well-known open-source projects of the same kind for proven patterns, then write them. Tick a milestone ("- [x]") only when its criteria pass, and add milestones as you learn.
 - Each cycle, take the next unticked milestone: run the project's tests first so you know what passed before you, plan, write the test for the milestone's criteria and watch it fail, build until it passes, then verify (run the project's tests and checks; use the cockpit:prover and cockpit:breaker agents for anything non-trivial, and cockpit:reviewer before you tick it). Keep your task list for the cycle.
@@ -102,13 +99,17 @@ export async function saveRun($: $, release = false) {
   const run: SavedRun = { ap: s.autopilot, spent: Math.max(0, s.cost - s.autopilot.costAt), session: s.sessionAt ?? 0, savedAt: release ? 0 : await $.clock.now(), free: freeRun(s, s.autopilot) }
   await $.fs.write(`${dir}/autopilot.json`, JSON.stringify(run)).catch(() => null)
 }
+// A running autopilot's lease, kept fresh by the timer and given up (release) when the session ends
+export async function keepLease($: $, release = false) {
+  if ((await look($)).autopilot?.status === 'running') await saveRun($, release)
+}
 // At a session's start in Full: a run that was still running when its session ended, with a limit left, goes on. One
 // another live session holds (its lease fresh), stopped, paused or finished, or one this session already has, stays.
 // ponytail: a lease by time, so a session opened within two minutes of the last one closing leaves the run; a lock file if that matters
 export async function resumeSavedRun($: $) {
   const s = await look($)
   const dir = await cockpitDir($)
-  if (s.mode !== 'full' || s.autopilot?.status === 'running' || !dir) return
+  if (!mayResume(s.mode) || s.autopilot?.status === 'running' || !dir) return
   const run = await $.fs.read(`${dir}/autopilot.json`).then(t => JSON.parse(String(t)) as SavedRun).catch(() => null)
   const now = await $.clock.now()
   if (!run?.ap || run.ap.status !== 'running' || !run.free || !freeRun(s, run.ap) || run.session === (s.sessionAt ?? 0) || now - run.savedAt < LEASE_MS) return
@@ -126,7 +127,7 @@ export async function startAutopilot($: $, goal: string, budget = 0, hours = 0, 
   const s = await look($)
   // The product owner's choices are the judges': in Ask me or Off they would be yours, which it never asks for. A
   // refusal is toasted and returned
-  const no = s.autopilot?.status === 'running' ? 'The autopilot is already running: stop it first' : role === 'product' && !judgesAct(s.mode) ? 'The product owner needs the judges to decide: switch to Auto or Full with /cockpit mode auto' : ''
+  const no = s.autopilot?.status === 'running' ? 'The autopilot is already running: stop it first' : role === 'product' && !mayStartProductOwner(s.mode) ? 'The product owner needs the judges to decide: switch to Auto or Full with /cockpit mode auto' : ''
   if (no) return (await toast($, no), no)
   const at = await $.clock.now()
   const product = role === 'product'
@@ -188,47 +189,30 @@ export async function autopilotTurnEnd($: $, answer: string, changed: boolean, a
   const ap = s.autopilot
   if (!ap || ap.status !== 'running') return
   const now = await $.clock.now()
-  if (aborted) return stopAutopilot($, 'paused', 'you interrupted the turn')
-  if (ap.budget && s.cost - ap.costAt >= ap.budget) return stopAutopilot($, 'stopped', `the $${ap.budget} budget is spent`)
-  if (ap.hours && now - ap.at >= ap.hours * 3_600_000) return stopAutopilot($, 'stopped', `the ${ap.hours}h limit is up`)
+  const halt = haltFor(ap, s.cost, now, aborted)
+  if (halt) return stopAutopilot($, halt.status, halt.why)
   // A question or next step from this turn is the judges' or yours: their reply, or yours, drives the next turn
   const asked = s.waiting !== '' || s.decisions.some(d => d.at >= turnAt && d.kind === 'next')
   if (ap.phase === 'scout') return asked ? undefined : scoutEnd($, ap, answer, now)
 
   const { done, total, text: roadmap } = await roadmapCount($)
-  const line = answer.trim().split('\n').reverse().find(l => /^\s*AUTOPILOT:/i.test(l)) ?? ''
-  const claim = line.match(/AUTOPILOT:\s*(CONTINUE|DONE)\s*(.*)$/i)
-  const next = claim?.[1]?.toUpperCase() === 'CONTINUE' ? (claim[2] ?? '').trim() : ap.next
-  // Progress is a milestone ticked or added, or code changed; a reworded "next" is not
-  const stall = !changed && done <= ap.done && total <= ap.total ? ap.stall + 1 : 0
-  const stuck = done > ap.done ? 0 : (ap.stuck ?? 0) + 1
-  await set($, { autopilot: { ...ap, next, stall, stuck, done, total } })
+  const c = nextCycle(ap, s.mode, { answer, changed, done, total })
+  const { claim, allTicked } = c
+  await set($, { autopilot: { ...ap, ...c.patch } })
   if (asked) return
-  // Cycles that change nothing pause the task: it is spinning. Cycles that change code without ticking a milestone are
-  // work, so the task goes on (told past two to split the milestone or change approach), but not without end: code
-  // churned for twelve cycles with nothing ticked is no progress either. The product owner, which has other goals to
-  // build, sets such a goal aside after six
-  // A DONE claim on a fully ticked roadmap goes to the judges first: checking finished work changes nothing
-  const claimsDone = claim?.[1]?.toUpperCase() === 'DONE'
-  const allTicked = total > 0 && done === total
-  const spinning = stall >= 3
-  const limit = ap.role === 'product' ? 6 : 12
-  const free = freeRun(s, ap)
-  if (!(claimsDone && allTicked) && (spinning || stuck >= limit)) {
-    const why = spinning ? 'three cycles in a row changed nothing' : `${limit} cycles without a milestone ticked (on: ${next || 'the next milestone'})`
-    if (ap.role === 'product') return setAside($, why)
-    if (!free) return stopAutopilot($, 'paused', why)
-    // Full: no pause; the counts start again and the next cycle is told to take another approach
-    await note($, `⟳ ${why}: going on with another approach (Full)`)
-    await set($, st => ({ autopilot: st.autopilot && { ...st.autopilot, stall: 0, stuck: 2 } }))
+  if (c.action === 'pause') return stopAutopilot($, 'paused', c.why)
+  if (c.action === 'setAside') return setAside($, c.why)
+  if (c.retry) {
+    await note($, `⟳ ${c.retry.why}: going on with another approach (Full)`)
+    await set($, st => ({ autopilot: st.autopilot && { ...st.autopilot, ...c.retry!.patch } }))
   }
-  if (claimsDone) {
+  if (c.action === 'judgeDone') {
     const id = `ap-${now}-${ap.cycle}`
-    const q = `Is this goal fully achieved? Goal: ${ap.goal}. The claim: ${(claim[2] ?? '').trim() || 'done'}. Roadmap: ${done} of ${total} milestones ticked.`
+    const q = `Is this goal fully achieved? Goal: ${ap.goal}. The claim: ${claim || 'done'}. Roadmap: ${done} of ${total} milestones ticked.`
     await openDecision($, id, q, ['Done', 'Not done yet'], now)
     const evidence = await doneEvidence($, ap, roadmap, answer)
     const win = await judge($, id, q, [{ label: 'Done', description: 'every milestone is ticked and the evidence shows its criteria pass' }, { label: 'Not done yet', description: 'something in the goal or the roadmap is unfinished or unproven by the evidence' }], true, evidence)
-    if (win === 'Done' && allTicked) return finishGoal($, `the judges agree: ${(claim[2] ?? '').trim() || 'the goal is reached'}`)
+    if (win === 'Done' && allTicked) return finishGoal($, `the judges agree: ${claim || 'the goal is reached'}`)
     const d = (await look($)).decisions.find(x => x.id === id)
     const said = d ? reasonsFor(d, 1).slice(0, 5) : []
     // No roadmap is no proof: done is claimed against milestones a check can pass
@@ -239,7 +223,7 @@ export async function autopilotTurnEnd($: $, answer: string, changed: boolean, a
     // A second claim in a row on a finished roadmap that took in none of the judges' points: arguing again would only
     // repeat the last cycles, so the task stops for you, and the product owner moves on with the points noted
     if ((ap.claims ?? 0) >= 1 && allTicked && total <= ap.total) {
-      if (ap.role === 'product' || free) return finishGoal($, `built; the judges still name open points: ${gaps.replace(/\n/g, ' ')}`)
+      if (onRepeatedClaim(ap, s.mode) === 'finish') return finishGoal($, `built; the judges still name open points: ${gaps.replace(/\n/g, ' ')}`)
       return stopAutopilot($, 'paused', `every milestone is ticked but the judges still find it not done: ${gaps.replace(/\n/g, ' ')}`)
     }
     await set($, st => ({ autopilot: st.autopilot && { ...st.autopilot, cycle: st.autopilot.cycle + 1, gaps, claims: allTicked ? (st.autopilot.claims ?? 0) + 1 : 0 } }))
@@ -255,7 +239,7 @@ async function setAside($: $, why: string) {
   if (!ap) return
   const asides = (ap.asides ?? 0) + 1
   const shipped = shippedWith(ap, `${ap.goal} (set aside: ${why})`)
-  if (asides >= 3 && !freeRun(await look($), ap)) {
+  if (onStall({ ...ap, asides }, (await look($)).mode, 'asides') === 'pause') {
     await set($, { autopilot: { ...ap, asides, shipped } })
     return stopAutopilot($, 'paused', `three goals in a row were set aside, the last: ${ap.goal} (${why})`)
   }
@@ -265,9 +249,9 @@ async function setAside($: $, why: string) {
 // A split goes to the option with the most votes: the product owner's way is the judges', whatever their margin
 async function scoutEnd($: $, ap: Autopilot, answer: string, now: number) {
   const opts = parseOptions(answer)
-  const free = freeRun(await look($), ap)
+  const mode = (await look($)).mode
   if (opts.length < 2) {
-    if (ap.stall >= 1 && !free) return stopAutopilot($, 'paused', 'the product owner proposed no goals to choose from')
+    if (onStall(ap, mode, 'scout') === 'pause') return stopAutopilot($, 'paused', 'the product owner proposed no goals to choose from')
     await set($, { autopilot: { ...ap, stall: ap.stall + 1 } })
     return sendCycle($)
   }
@@ -279,9 +263,9 @@ async function scoutEnd($: $, ap: Autopilot, answer: string, now: number) {
   const d = (await look($)).decisions.find(x => x.id === id)
   // No judge gave a usable vote (the model failed or answered off the point): nobody chose, so nothing is built
   // Full takes the product owner's own first option instead
-  if (!win && (!d || tally(d).revealed === 0) && !free) return stopAutopilot($, 'paused', 'no judge gave a usable vote on the next goal')
+  if (!win && (!d || tally(d).revealed === 0) && !freeRun({ mode }, ap)) return stopAutopilot($, 'paused', 'no judge gave a usable vote on the next goal')
   const goal = win || (d && tally(d).revealed ? opts[tally(d).top]?.label : opts[0]?.label) || ''
-  if (!win && d) await set($, st => ({ decisions: st.decisions.map(x => (x.id === id ? { ...x, status: 'decided', result: `Split ${tally(d).counts.join('/')} → ${goal} (most votes)` } : x)) }))
+  if (!win && d) await decideSplit($, id, `Split ${tally(d).counts.join('/')} → ${goal} (most votes)`)
   await freshRoadmap($, goal)
   await set($, st => ({ autopilot: st.autopilot && { ...st.autopilot, ...goalStart(goal, now), phase: 'build' } }))
   const why = d ? reasonsFor(d, opts.findIndex(o => o.label === goal))[0] : ''
