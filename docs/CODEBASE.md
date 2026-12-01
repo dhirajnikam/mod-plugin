@@ -119,7 +119,7 @@ in Cockpit never blocks the session.
 5. `turn.complete`: `mainTurnEnd()` (`turn-io.ts`) closes the flow, refreshes the repo, takes the after-snapshot,
    measures context, syncs agents, lets the autopilot decide its next cycle, updates the memory for changed files
    (and, when the turn changed any, `syncMemory()` adds or drops the files a shell command made or removed that
-   `git status` does not name one by one), sends a notice, starts Verify and/or `decideCommit()` depending on the Git settings, saves history and checks the daily budget.
+   `git status` does not name one by one), sends a notice, then `workChanged()` starts Verify and/or commits (`decideCommit()`) depending on the Git settings, and saves history and checks the daily budget.
 
 **An agent** follows the same events with `e.agentId` set: started from the Agents tab (`runExpert`,
 `startPipeline`, `spawnAgent` in [agents.ts](../cockpit/hooks/agents/agents.ts)) or by Claude's `Agent` tool;

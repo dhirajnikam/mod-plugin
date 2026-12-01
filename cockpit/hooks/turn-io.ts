@@ -1,14 +1,14 @@
 import type { Changed, FileOp, Ph } from '../types'
 import type { $ } from './core/core'
 import { look, set } from './core/core'
-import { saveHistory } from './core/history'
 import { tellDone, checkBudget } from './core/notify'
 import { repoRoot } from './core/repos'
 import { measure } from './core/session'
 import { sessionsNow } from './core/spend'
-import { syncAgents, startPipeline, holdEarlyPlan } from './agents/agents'
+import { syncAgents, holdEarlyPlan } from './agents/agents'
 import { verifyState } from './core/experts'
-import { refreshRepo, followEdit, decideCommit } from './git/git'
+import { refreshRepo, followEdit } from './git/git'
+import { workChanged } from './git/work-changed'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
@@ -120,10 +120,7 @@ export async function mainTurnEnd($: $, e: { isAborted?: boolean | undefined; du
     const vs = verifyState(now2.agents)
     await tellDone($, `turn:${flowId}:${e.turnId}`, { kind: 'turn', task: fl.task, files: now2.repo.changed.length, add: fl.add, del: fl.del, ...(vs.cases.length ? { tests: { pass: vs.pass, total: vs.cases.length } } : {}) }).catch(() => null)
   }
-  const commitAfterTests = s.git.commitMode !== 'manual' && s.git.autoWhen === 'tests'
-  if (didChange && (s.autoVerify || commitAfterTests)) await startPipeline($, 'verify')
-  if (didChange && s.git.commitMode !== 'manual' && s.git.autoWhen !== 'tests') await decideCommit($)
-  await saveHistory($)
+  await workChanged($, { by: 'turn', changed: didChange })
   // The daily budget's warnings, once each a day
   const sb = await look($)
   const at = await $.clock.now()

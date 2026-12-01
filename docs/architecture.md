@@ -88,7 +88,7 @@ in `chat/drawings.tsx`).
 ## The main paths through the code
 
 - **A prompt**: `prompt.submit` → `openFlow()` (a new flow, the repository read) → `writeSteps()` in the background →
-  each `tool.call` moves the flow → `turn.complete` closes it, measures the context, and may commit (`decideCommit()`)
+  each `tool.call` moves the flow → `turn.complete` closes it, measures the context, and may commit (`workChanged()`, which `afterChange()` guides)
   or start Verify.
 - **An agent**: started by you (`runExpert`, `startPipeline`), by Claude (the `Agent` tool), or handed to Claude
   (`handOff()`) → `agent.spawn` records it (`trackAgent()`) → its tool calls fill its log and tracker → its
