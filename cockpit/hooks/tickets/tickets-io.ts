@@ -1,3 +1,4 @@
+import type { Register } from 'claude-code'
 import type { Ticket, Tickets, TicketSource } from '../../types'
 import type { $ } from '../core/core'
 import { set, look, setUi, toast, inBackground, submitPrompt } from '../core/core'
@@ -363,4 +364,15 @@ export async function workOn($: $, id: string) {
   await save($)
   const key = gitTicket(working)
   if (key || (was && tk.key && (await look($)).git.ticket === tk.key)) await setGit($, { ticket: key })
+}
+
+// Cockpit's own Jira and Notion servers stay out of a session until the person presses Connect in the Tickets tab
+// and no server they are already signed in to answers:
+// nobody who never uses them has two servers dialed, their tools listed and a sign-in asked for
+export function ticketsConnect(on: Parameters<Register>[0]) {
+  on('mcp.connect', async ($, e, next) => {
+    const source = /^plugin:cockpit:(atlassian|notion)$/.exec(e.server)?.[1]
+    if (!source || (await ownOn($)).includes(source === 'atlassian' ? 'jira' : 'notion')) return next(e)
+    return { value: { isConnected: false as const, reason: 'disabled' as const, message: 'Cockpit connects it when you press Connect in its Tickets tab' } }
+  }).catch(($, e, next) => next(e))
 }

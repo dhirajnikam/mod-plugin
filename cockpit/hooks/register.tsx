@@ -4,45 +4,37 @@ import type { Register } from 'claude-code'
 import type { Changed, Ph } from '../types'
 import { ACTS, act } from './acts'
 import { runCockpitCommand } from './commands'
-import { set, look, note, loadPrefs, applyOptions, openPane, paneShown, readTermBg } from './core/core'
+import { set, look, note, loadPrefs, applyOptions, openPane, readTermBg } from './core/core'
 import { loadHistory, saveHistory } from './core/history'
 import { measure } from './core/session'
 import { resetRegistry } from './agents/registry'
-import { syncAgents, registerExperts, discoverAgentTypes, isHandoff, takeHandoff, isOwnStart, agentSpawned, agentToolCall, agentToolDone, agentTurnEnd } from './agents/agents'
+import { registerExperts, discoverAgentTypes, isHandoff, takeHandoff, isOwnStart, agentSpawned, agentToolCall, agentToolDone, agentTurnEnd } from './agents/agents'
 import { expertName } from './core/experts'
+import { resetNoVerdict, sawRefusal, noVerdictHooks } from './core/no-verdict'
+import { liveTimers } from './pane/live'
+import { goal } from './flows/goal'
 import { drawings } from './chat/drawings'
 import { writeSteps, turnBegan, turnOpened, turnDropped, turnEdited, turnEnded, carryOnNext, takeCarryOn, queuePrompt, clearQueued, takeQueued, resetTurns } from './flows/flows-io'
 import { toOp, isEditTool } from './flows/tools'
 import { openFlow, dropFlow, resumeFlow, toolStarted, toolFailed, toolDone, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
 import { refreshRepo, loadGitPrefs } from './git/git'
-import { livePr } from './git/pr'
 import { snapTurn } from './git/turns-io'
-import { nextStep, resumeSavedRun, saveRun } from './judges/autopilot'
+import { nextStep, resumeSavedRun, keepLease } from './judges/autopilot'
 import { setJudgeModels } from './judges/judges'
 import { personSpoke, judgeQuestions, personAnswered } from './judges/decisions'
 import { loadGuide } from './memory/explain'
-import { memoryText, recall, memoryKey } from './memory/memory'
-import { buildMemory, loadProject, syncMemory } from './memory/memory-io'
+import { memoryText, cueFor } from './memory/memory'
+import { buildMemory, syncMemory } from './memory/memory-io'
 import { fullPane } from './pane/full-pane'
 import { ticketsText } from './tickets/tickets'
-import { ownOn, loadSaved } from './tickets/tickets-io'
-
-// Auto mode's safety check gave no verdict on a call (it skipped it, and Claude Code then refuses the call): until
-// the session starts again, every call that would go to that check is put to the person in the permission dialog
-// instead, so the work goes on with their yes rather than stopping at a check that does not answer
-let noVerdict = false
-async function sawRefusal($: Parameters<typeof note>[0], tool: string, r: { deny?: string | undefined; isError?: boolean | undefined; result?: unknown }) {
-  const text = r.deny ?? (r.isError ? (typeof r.result === 'string' ? r.result : JSON.stringify(r.result ?? '')) : '')
-  if (noVerdict || !/classifier gave no verdict/i.test(text)) return
-  noVerdict = true
-  await note($, `Auto mode's safety check gave no verdict on ${tool}, so Claude Code refused it. For the rest of this session Cockpit puts such calls to you in the permission dialog instead: Claude can try again.`)
-}
+import { ticketsConnect, loadSaved } from './tickets/tickets-io'
 
 // The hooks module: every hook Cockpit registers, in the order the engine runs them for one event. Each hook keeps
 // its `next` here; the work around it lives with its feature (commands.ts, core/, flows/, agents/, judges/, git/, memory/)
 export const register: Register = (on, options) => {
   resetTurns()
+  resetNoVerdict()
   resetRegistry()
   setJudgeModels(options.judgeModels)
   // Root of the session's working directory, for relative paths
@@ -74,38 +66,8 @@ export const register: Register = (on, options) => {
     timers = []
     // Background work does not outlive a load of the mod (its promises went with the old module): its names go too
     await set($, { busy: {} })
-    noVerdict = false
-    // Live figures: a redraw a few times a second while anything runs; the repo and usage read again every 15 s while the pane is shown
-    timers.push($.clock.every(400, async () => {
-      const s = await look($)
-      const busy = s.isWorking || s.waiting !== '' || s.agents.some(a => a.status === 'running')
-      if (busy) $.ui.invalidate('ui.render')
-    }))
-    // Claude's subagents, from the engine's own list: seen even where Cockpit's hooks are not
-    timers.push($.clock.every(2000, async () => {
-      const s = await look($)
-      if (s.isWorking || s.agents.some(a => a.status === 'running') || (await paneShown($))) await syncAgents($)
-    }))
-    timers.push($.clock.every(15000, async () => {
-      // The terminal's background, so Auto switches when the terminal does
-      if ((await look($)).theme === 'auto') await readTermBg($).catch(() => null)
-      // A running autopilot's lease, so the next session knows whether this one still holds it
-      if ((await look($)).autopilot?.status === 'running') await saveRun($).catch(() => null)
-      if (await paneShown($)) {
-        // Each reading by itself: one that fails must not skip the rest of the tick
-        await refreshRepo($).catch(() => null)
-        // The branch's PR while a check is pending: green or red by itself, and a notice when the run finishes
-        await livePr($).catch(() => null)
-        await measure($).catch(() => null)
-        await loadGuide($).catch(() => null)
-        // The accounts too while their box is on screen (the Git tab's setup, or its options open): a gh login added
-        // or a token that stopped working shows by itself
-        const s = await look($)
-        if (s.tab === 'git' && (s.ui.more || !s.git.setupDone)) await loadAccounts($).catch(() => null)
-        // The Activity tab's file list, while it is the tab on screen
-        if (s.tab === 'files') await loadProject($).catch(() => null)
-      }
-    }))
+    resetNoVerdict()
+    timers.push(...liveTimers($))
     await loadPrefs($)
     // What the install screen or /config chose, over the saved settings where it changed
     await applyOptions($, options).catch(() => null)
@@ -154,8 +116,7 @@ export const register: Register = (on, options) => {
     // Files changed since the last turn (an editor, a checkout) join the memory, in the background so the prompt is not held
     void syncMemory($).catch(() => null)
     // What the prompt brings to mind goes beside it, so Claude checks those features first
-    const m = was.memory
-    const cue = Object.keys(m.files).length ? recall(m.files, m.features ?? [], m.facts ?? {}, e.text, was.ops.slice(-30).map(o => memoryKey(m.files, o.path)).filter(Boolean)) : ''
+    const cue = cueFor(was.memory, was.ops, e.text)
     const r = await next(cue ? { ...e, context: [...(e.context ?? []), cue] } : e)
     // Refused beneath (a settings hook's block, the engine's limit): no turn runs, so no flow either
     if ('drop' in r && r.drop) {
@@ -199,20 +160,7 @@ export const register: Register = (on, options) => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // The goal Claude works toward across turns: set by /goal or Claude's ProposeGoal, cleared by /goal clear
-  on('command.run', { command: 'goal' }, async ($, e, next) => {
-    const r = await next(e)
-    const args = e.args.trim()
-    if (args === 'clear') await set($, { goal: undefined })
-    else if (args) await set($, { goal: { text: args, at: await $.clock.now() } })
-    return r
-  }).catch(($, e, next) => next(e))
-  on('tool.call', { tool: 'ProposeGoal' }, async ($, e, next) => {
-    const r = await next(e)
-    const cond = 'result' in r ? (r.result as { condition?: unknown } | undefined)?.condition : undefined
-    if (!e.agentId && !r.isError && typeof cond === 'string' && cond) await set($, { goal: { text: cond, at: await $.clock.now() } })
-    return r
-  }).catch(($, e, next) => next(e))
+  goal(on)
 
   // Every tool call: subagent calls go to that agent's log; main-loop calls drive activity, steps and the file list
   on('tool.call', async ($, e, next) => {
@@ -290,12 +238,7 @@ export const register: Register = (on, options) => {
     return { decision: 'ask', reason: `Cockpit pane: you asked it to start the ${expertName(String(i.subagent_type ?? 'general-purpose'))} agent` }
   }).catch(($, e, next) => next(e))
 
-  // While auto mode's check does not answer: a call it would have decided is the person's to decide
-  on('tool.check', async (_$, e, next) => {
-    const v = await next(e)
-    if (!noVerdict || v.decision !== 'ask') return v
-    return { decision: 'ask', reason: `Auto mode's safety check is not answering, so Cockpit asks you${v.reason ? `: ${v.reason}` : ` about ${e.tool}`}` }
-  }).catch((_$, e, next) => next(e))
+  noVerdictHooks(on)
 
   // Subagents the model or anyone else starts show in the Agents tab
   on('agent.spawn', async ($, e, next) => {
@@ -318,21 +261,14 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // Cockpit's own Jira and Notion servers stay out of a session until the person presses Connect in the Tickets tab
-  // and no server they are already signed in to answers:
-  // nobody who never uses them has two servers dialed, their tools listed and a sign-in asked for
-  on('mcp.connect', async ($, e, next) => {
-    const source = /^plugin:cockpit:(atlassian|notion)$/.exec(e.server)?.[1]
-    if (!source || (await ownOn($)).includes(source === 'atlassian' ? 'jira' : 'notion')) return next(e)
-    return { value: { isConnected: false as const, reason: 'disabled' as const, message: 'Cockpit connects it when you press Connect in its Tickets tab' } }
-  }).catch(($, e, next) => next(e))
+  ticketsConnect(on)
 
   // A session that ends keeps its spend: the figures measured once more and the history saved
   on('session.end', async ($, e, next) => {
     await measure($).catch(() => null)
     await saveHistory($).catch(() => null)
     // A running autopilot gives up its lease, so the next session takes it on at once
-    if ((await look($)).autopilot?.status === 'running') await saveRun($, true).catch(() => null)
+    await keepLease($, true).catch(() => null)
     return next(e)
   }).catch(($, e, next) => next(e))
 
