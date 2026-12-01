@@ -5,6 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-01
+
+### Added
+- **Full mode** (`/cockpit mode full`, opt in): the judges decide everything, a split going to the most votes, and
+  an autopilot with a budget or time limit runs fully on its own: no pauses for stalls, it pushes, opens and merges
+  its pull request, and a run cut off by a session's end resumes when the next session starts. Deletes, deploys,
+  settings and credentials still come to you.
+
+### Changed
+- A design pass across the tabs: a filled button is kept for each screen's one next step (Tickets' **Connect** is
+  now one), while a picked toggle on the desktop is marked ✓ instead of filled; the Overview's Steps and Approach
+  take the small-capitals headings every other section has, with room above Checks; the Rules tab says
+  "1 line" and names its figures as tokens.
+
 ## [0.15.1] - 2026-11-17
 
 ### Added
@@ -474,7 +488,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   mode, judges for Claude's questions, tester subagents, agents, and a Git tab with several accounts.
 - `ui-template`, the earlier mod, and `design/`, the design Cockpit is built from.
 
-[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.15.1...main
+[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.0...main
+[0.16.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/dhirajnikam/mod-plugin/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.13.0...v0.14.0

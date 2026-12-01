@@ -51,16 +51,29 @@ export function Seg<K extends string>({ v, id, items, value, onPick }: { v: V; i
     <Box flexWrap="wrap" columnGap={v.desk ? 'sm' : 0} rowGap={v.desk ? 'sm' : 0}>
       {items.map(([k, label]) =>
         v.desk ? (
-          <Button key={`${id}-${k}`} label={label} variant={k === value ? 'primary' : 'secondary'} onPress={() => onPick(k)} />
+          // The picked one is marked, not filled: a filled button is kept for the screen's one next step (Primary)
+          <Button key={`${id}-${k}`} label={k === value ? `✓ ${label}` : label} variant="secondary" onPress={() => onPick(k)} />
         ) : (
           <Button key={`${id}-${k}`} plain onPress={() => onPick(k)}>
-            <Text backgroundColor={k === value ? v.t.accent : v.t.track} color={k === value ? v.t.bg || 'inverseText' : v.t.dim} bold={k === value}>
+            <Text backgroundColor={v.t.track} color={k === value ? v.t.accent : v.t.dim} bold={k === value}>
               {` ${label} `}
             </Text>
           </Button>
         ),
       )}
     </Box>
+  )
+}
+
+// The one action a screen leads with (an empty state's next step): the surface's primary button on a graphical one, a
+// filled chip on the terminal
+export function Primary({ v, id, label, onPress }: { v: V; id: string; label: string; onPress: () => unknown }) {
+  const { Button, Text } = v.ui
+  if (v.desk) return <Button key={id} label={label} variant="primary" onPress={onPress} />
+  return (
+    <Button key={id} plain onPress={onPress}>
+      <Text backgroundColor={v.t.accent} color={v.t.bg || 'inverseText'} bold>{` ${label} `}</Text>
+    </Button>
   )
 }
 

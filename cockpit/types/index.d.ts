@@ -238,7 +238,7 @@ export type Ph = {
   focus?: boolean
   tab: Tab
   // auto: the judges decide (risky decisions they only advise on); ask: they advise, you decide; off: no judges
-  mode: 'auto' | 'ask' | 'off'
+  mode: 'auto' | 'ask' | 'off' | 'full'
   task: string
   // The completion condition set by /goal or Claude's ProposeGoal, while one stands
   goal?: { text: string; at: number }

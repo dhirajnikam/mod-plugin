@@ -9,7 +9,7 @@ const pane = { plugin: 'cockpit', surface: 'terminal', component: 'Pane', reques
 const settle = () => new Promise(res => (globalThis as any).setTimeout(res, 60))
 
 function stand(on: any) {
-  const log = { submitted: [] as string[], notes: [] as string[], judged: [] as string[], files: {} as Record<string, string>, vote: '1 - it is fine', notices: [] as { title?: string; text: string }[] }
+  const log = { submitted: [] as string[], notes: [] as string[], judged: [] as string[], files: {} as Record<string, string>, vote: '1 - it is fine', notices: [] as { title?: string; text: string }[], prefs: undefined as unknown }
   on('ui.notify', async (_: unknown, e: any) => (log.notices.push({ title: e.title, text: String(e.text) }), { value: { isSent: true, channel: 'terminal' } }) as never)
   on('ui.panes', async () => ({ value: [] }) as never)
   let clock = 1_000_000
@@ -33,7 +33,7 @@ function stand(on: any) {
   on('fs.write', async (_: unknown, e: any) => ((log.files[posix(e.path)] = String(e.text)), { value: undefined }))
   on('fs.exists', async (_: unknown, e: any) => ({ value: posix(e.path) in log.files }))
   on('fs.list', async () => ({ value: [] }))
-  on('store.get', async () => ({ value: undefined }))
+  on('store.get', async (_: unknown, e: any) => ({ value: e.key === 'prefs' ? log.prefs : undefined }))
   on('store.set', async () => ({ value: undefined }))
   on('session.cwd', async () => ({ value: '/repo' }))
   on('session.measure', async () => ({ changed: [] }))
@@ -133,7 +133,7 @@ test('cycles that tick nothing are told to change approach, and a reworded next 
   await $.command.run({ command: 'cockpit', args: 'task resume' } as never)
   await settle()
   // Rewording the next milestone while nothing changes still counts toward the stall
-  for (const w of ['one', 'two', 'three']) await cycle($, log, `AUTOPILOT: CONTINUE the queue, ${w}`, false)
+  for (const w of ['one', 'two', 'three', 'four']) await cycle($, log, `AUTOPILOT: CONTINUE the queue, ${w}`, false)
   expect(await overview($)).toContain('three cycles in a row changed nothing')
 })
 
@@ -272,4 +272,73 @@ test("while the autopilot runs, each cycle's end tells you once, with its milest
   expect(cycleNotes[0]!.title).toBe('Autopilot cycle 1 done')
   expect(cycleNotes[0]!.text).toMatch(/^1 of 2 milestones ticked · \$\d+\.\d\d spent$/)
   expect(log.notices.some(x => x.title === 'Claude is done')).toBe(false)
+})
+
+test('Full with a limit never pauses for a stall, and its prompt lets Claude push, open and merge the pull request', { timeoutMs: 20_000 }, async ($, on) => {
+  const log = stand(on)
+  await $.command.run({ command: 'cockpit', args: 'mode full' } as never)
+  await $.command.run({ command: 'cockpit', args: 'task $20 add offline sync' } as never)
+  await settle()
+  expect(log.submitted.at(-1)).toContain('push this branch, open a pull request, and merge it')
+  expect(log.submitted.at(-1)).not.toContain('Never push')
+  log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: add offline sync\n- [ ] queue: the queue test passes\n'
+  // Three cycles that change nothing pause it in Auto; in Full the next cycle goes, told to change approach
+  for (const w of ['one', 'two', 'three', 'four']) await cycle($, log, `AUTOPILOT: CONTINUE the queue, ${w}`, false)
+  expect(log.submitted.at(-1)).toContain('Autopilot, cycle 5.')
+  expect(log.submitted.at(-1)).toContain('Do not repeat the last approach')
+  expect(log.notes.join()).toContain('going on with another approach (Full)')
+  expect(await overview($)).not.toContain('AUTOPILOT · PAUSED')
+  // The run is kept for the next session
+  expect(JSON.parse(log.files['/repo/.cockpit/autopilot.json']!).ap.status).toBe('running')
+})
+
+test('Full without a limit keeps the pauses, since nothing else would stop it', { timeoutMs: 20_000 }, async ($, on) => {
+  const log = stand(on)
+  await $.command.run({ command: 'cockpit', args: 'mode full' } as never)
+  await $.command.run({ command: 'cockpit', args: 'task add offline sync' } as never)
+  await settle()
+  expect(log.submitted.at(-1)).toContain('Never push')
+  expect(log.notes.join()).toContain('Full needs a budget or time limit')
+  log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: add offline sync\n- [ ] queue: the queue test passes\n'
+  for (const w of ['one', 'two', 'three', 'four']) await cycle($, log, `AUTOPILOT: CONTINUE the queue, ${w}`, false)
+  expect(await overview($)).toContain('three cycles in a row changed nothing')
+})
+
+test('Full resumes a run the last session left running, its spend carried; a stopped one, or one in Auto, stays', { timeoutMs: 20_000 }, async ($, on) => {
+  const log = stand(on)
+  on('session.start', async () => ({ cwd: '/repo' }))
+  on('command.register', async () => ({ value: {} }) as never)
+  const ap = { goal: 'add offline sync', goalAt: 900_000, budget: 20, hours: 0, at: 900_000, costAt: 0, cycle: 3, status: 'running', why: '', next: 'the queue', stall: 0, done: 1, total: 2, role: 'task' }
+  const start = () => $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never).then(settle)
+  // In Auto it is left alone
+  log.prefs = { mode: 'auto' }
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: true })
+  await start()
+  expect(log.submitted.length).toBe(0)
+  // Saved while it ran in Auto: it never resumes into Full's pushes
+  log.prefs = { mode: 'full' }
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: false })
+  await start()
+  expect(log.submitted.length).toBe(0)
+  // Held by another session's fresh lease: left to it
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 9e15, free: true })
+  await start()
+  expect(log.submitted.length).toBe(0)
+  // Stopped by you: left alone in Full too
+  log.prefs = { mode: 'full' }
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap: { ...ap, status: 'stopped' }, spent: 5, session: 7, savedAt: 0, free: true })
+  await start()
+  expect(log.submitted.length).toBe(0)
+  // Running when its session ended (which released its lease): it goes on at the next cycle, the $5 spent still counted
+  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: true })
+  await start()
+  expect(log.submitted.at(-1)).toContain('Autopilot, cycle 4. Goal: add offline sync')
+  expect(log.notes.join()).toContain('resumed from the last session')
+  expect(JSON.parse(log.files['/repo/.cockpit/autopilot.json']!).spent).toBe(5)
+  // A second start (an enable) does not send it twice
+  await start()
+  expect(log.submitted.length).toBe(1)
+  // The session's end releases the lease, so a restart a moment later takes the run on
+  await $.session.end({ reason: 'exit' } as never).catch(() => null)
+  expect(JSON.parse(log.files['/repo/.cockpit/autopilot.json']!).savedAt).toBe(0)
 })

@@ -44,7 +44,8 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
   Claude writes a roadmap of checkable milestones and works through them, testing each, each cycle told what the
   earlier ones did, until the judges agree every one is done. **Product owner**: give it a vision; each round it
   studies the product and where its field is going, the judges pick the next goal from its options, and the task
-  builds it. Both pause for you on anything hard to undo.
+  builds it. Both pause for you on anything hard to undo, unless you opt into **Full** mode with a budget or time
+  limit: then the run goes on by itself, pushes and merges its pull request, and resumes in the next session.
 - **[Judges](docs/judges.md)**: when Claude asks you something, a panel of 3 to 9 model judges, each with its own point
   of view, votes. In Auto mode a clear winner answers; anything that publishes, pushes, deletes or touches settings
   comes to you.
@@ -63,7 +64,7 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 | `/cockpit test` | run the Verify pipeline now |
 | `/cockpit explain` | Claude writes (or refreshes) a [codebase guide](docs/overview.md#codebase-guide) at `docs/CODEBASE.md` that you can then ask it to change |
 | `/cockpit restructure [what for]` | agents research the web for your stack's practices and Claude [proposes a structure](docs/overview.md#restructure), for a new project or an old one; nothing moves until you run `/cockpit restructure agree` |
-| `/cockpit mode <auto\|ask\|off>` | the judges decide, advise, or stay off |
+| `/cockpit mode <auto\|ask\|off\|full>` | the judges decide, advise, or stay off; **full**: they decide everything and the autopilot runs [fully on its own](docs/autopilot.md#full-mode-fully-on-its-own) |
 | `/cockpit flow <plan\|task\|build\|docs\|check\|answer>` | put the current task on another [flow](docs/flows.md) (where its steps come from) |
 | `/cockpit focus [on\|off]` | hide or show Claude's tool activity in the chat |
 | `/cockpit theme <auto\|paper\|white\|black\|solarized\|nord>` | switch the theme |
@@ -75,7 +76,8 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 - It makes small model calls: one per prompt for its steps, one for each commit message, and a few per decision for the
   judges (`/cockpit mode off` stops those). Testing each agent's work starts two subagents after any agent run that
   changes files (off in the Agents tab).
-- Push, pull requests and Verify after each turn are off until you turn them on. Before a push it switches gh to the
+- Push, pull requests and Verify after each turn are off until you turn them on. Full mode (`/cockpit mode full`)
+  lets a budgeted autopilot push, open and merge its pull request through Claude's own git commands. Before a push it switches gh to the
   account you chose, which changes the active GitHub account on your machine.
 - The autopilot runs until it is done unless you give it a budget or a time limit, spending as it goes.
 - Plugins your organization manages (installed by an admin) may run before Cockpit and skip some of its hooks; the

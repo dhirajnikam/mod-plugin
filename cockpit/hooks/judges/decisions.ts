@@ -2,6 +2,7 @@ import type { Decision } from '../../types'
 import type { $ } from '../core/core'
 import { look, set, toast, note } from '../core/core'
 import { nJ, tally, SEATS, seatModel } from './judges'
+import { judgesAct } from '../core/modes'
 
 // What the judges read where no evidence is given: a summary of the conversation, or the task where none comes
 async function recentContext($: $, task: string, q: string) {
@@ -12,6 +13,9 @@ async function recentContext($: $, task: string, q: string) {
 
 // Decisions that publish, push, delete, merge, send or are otherwise hard to undo: the judges only advise on these
 const RISKY = /\b(public|publish|push|pushed|delete|remove|merge|deploy|release|send|post|email|force|drop|reset|overwrite|revoke|pay|purchase|production|prod|permissions?|settings?|config|rules?|allow|credentials?|tokens?|secrets?|passwords?|keys?|auth|login)\b/i
+
+// Full mode hands the judges pushes, pull requests and merges: only the rest of what is hard to undo stays the person's
+const DANGER = new RegExp(RISKY.source.replace('push|pushed|', '').replace('merge|', ''), 'i')
 
 // Questions only the person can answer, about what they saw, did or want: the judges never take these. What to do
 // next among things the person asked for ("Which … should I build first?"), and anything about the judges themselves,
@@ -25,8 +29,8 @@ function personsOwn(question: string, labels: string[]) {
   return PERSONAL.test(question) || labels.some(l => OPEN.test(l))
 }
 // A question that reads as hard to undo, in its own words or in any reply's
-function hardToUndo(question: string, replies: { label?: string | undefined; description?: string | undefined }[]) {
-  return RISKY.test([question, ...replies.map(o => `${o.label ?? ''} ${o.description ?? ''}`)].join(' '))
+function hardToUndo(question: string, replies: { label?: string | undefined; description?: string | undefined }[], full = false) {
+  return (full ? DANGER : RISKY).test([question, ...replies.map(o => `${o.label ?? ''} ${o.description ?? ''}`)].join(' '))
 }
 
 // The decisions the session keeps
@@ -40,8 +44,9 @@ export function openDecision($: $, id: string, q: string, opts: string[], at: nu
 
 // Score a question's complexity, seat 3/6/9 judges and let them vote; returns the winning label, or '' on a split.
 // act false: the judges only advise (their pick is kept as advice, the decision stays the person's). evidence: what
-// the judges read in place of a summary of the conversation (the autopilot's roadmap, commits and diff)
-export async function judge($: $, id: string, q: string, opts: { label: string; description?: string }[], act = true, evidence = '') {
+// the judges read in place of a summary of the conversation (the autopilot's roadmap, commits and diff). plurality: a
+// split goes to the option with the most votes (Full mode), so long as any judge voted
+export async function judge($: $, id: string, q: string, opts: { label: string; description?: string }[], act = true, evidence = '', plurality = false) {
   const s0 = await look($)
   // The brief is the slow read (the session's own model): it runs while the complexity is scored
   const briefing = evidence ? Promise.resolve(evidence) : recentContext($, s0.task, q)
@@ -98,11 +103,12 @@ export async function judge($: $, id: string, q: string, opts: { label: string; 
     await toast($, advice)
     return t.passes ? winner : ''
   }
+  const most = !t.passes && plurality && t.revealed > 0
   await set($, s => ({
-    decisions: s.decisions.map(x => (x.id === id ? { ...x, status: t.passes ? 'decided' : 'split', result: t.passes ? `${t.yes}/${t.n} → ${winner}` : `Split ${t.counts.join('/')} · asking you` } : x)),
+    decisions: s.decisions.map(x => (x.id === id ? { ...x, status: t.passes || most ? 'decided' : 'split', result: t.passes ? `${t.yes}/${t.n} → ${winner}` : most ? `Split ${t.counts.join('/')} → ${winner} (most votes)` : `Split ${t.counts.join('/')} · asking you` } : x)),
   }))
-  await toast($, t.passes ? `Judge ${t.yes}/${t.n} · ${winner}` : `Judges split ${t.counts.join('/')} · your call`)
-  return t.passes ? winner : ''
+  await toast($, t.passes ? `Judge ${t.yes}/${t.n} · ${winner}` : most ? `Judges split ${t.counts.join('/')} · most votes: ${winner}` : `Judges split ${t.counts.join('/')} · your call`)
+  return t.passes || most ? winner : ''
 }
 
 // Claude's questions (the AskUserQuestion tool), each a decision on the list and one more on the running flow. In Auto
@@ -123,16 +129,18 @@ export async function judgeQuestions($: $, qs: { question: string; multiSelect?:
     await set($, { waiting: ids[0] ?? '', activity: 'Waiting for your answer' })
     return { ids, answers: null }
   }
-  const judgeable = asked.every(q => !q.multiSelect && q.options.length >= 2 && !personsOwn(q.question, q.options.map(o => o.label)))
+  // Full: the judges take the person's own questions too, and a multi-select gets its one most-voted reply
+  const full = s.mode === 'full'
+  const judgeable = asked.every(q => q.options.length >= 2 && (full || (!q.multiSelect && !personsOwn(q.question, q.options.map(o => o.label)))))
   if (s.mode === 'off' || !judgeable) return toPerson()
   // Ask me, or a decision that is hard to undo: the judges advise while the question waits for you
-  if (s.mode === 'ask' || asked.some(q => hardToUndo(q.question, q.options))) {
+  if (s.mode === 'ask' || asked.some(q => hardToUndo(q.question, q.options, full))) {
     for (const q of asked) void judge($, q.id, q.question, q.options, false).catch(() => null)
     return toPerson()
   }
   const answers: Record<string, string> = {}
   for (const q of asked) {
-    const win = await judge($, q.id, q.question, q.options)
+    const win = await judge($, q.id, q.question, q.options, true, '', full)
     if (!win) return toPerson()
     answers[q.question] = win
   }
@@ -164,21 +172,23 @@ export async function judgeNext($: $, input: Record<string, unknown>) {
   const s = await look($)
   const ask = typeof input.ask === 'string' ? input.ask.trim() : ''
   const acts = (Array.isArray(input.actions) ? input.actions : []) as { action?: string; label?: string; message?: string }[]
-  // Off, no question, one button, or a question only you can answer (what you saw, did or want): left to you
-  if (s.mode === 'off' || !ask || acts.length < 2 || personsOwn(ask, acts.map(a => a.label ?? ''))) return
+  const full = s.mode === 'full'
+  // Off, no question, one button, or a question only you can answer (what you saw, did or want): left to you, but for Full
+  if (s.mode === 'off' || !ask || acts.length < 2 || (!full && personsOwn(ask, acts.map(a => a.label ?? '')))) return
   const opts = acts.map(a => ({ label: a.label || a.action || 'Option', ...(a.message ? { description: a.message } : {}) }))
   const at = await $.clock.now()
   // The tool call's own id keeps two next steps apart
   const id = `next-${String(input.tool_use_id ?? '')}-${at}`
   await openDecision($, id, ask, opts.map(o => o.label), at, 'next')
   // The app's own merge and pull-request buttons are hard to undo whatever their labels say
-  const risky = hardToUndo(ask, acts.map(a => ({ label: a.label, description: a.message }))) || acts.some(a => a.action === 'merge' || a.action === 'create_pr')
+  // (Full hands those two to the judges: its reply asks Claude to do it)
+  const risky = hardToUndo(ask, acts.map(a => ({ label: a.label, description: a.message })), full) || (!full && acts.some(a => a.action === 'merge' || a.action === 'create_pr'))
   const piloting = s.autopilot?.status === 'running'
-  const canAct = s.mode === 'auto' && !risky && (s.judgedRun < JUDGED_IN_A_ROW || piloting)
-  const win = await judge($, id, ask, opts, canAct)
+  const canAct = judgesAct(s.mode) && !risky && (full || s.judgedRun < JUDGED_IN_A_ROW || piloting)
+  const win = await judge($, id, ask, opts, canAct, '', full)
   const choice = acts[opts.findIndex(o => o.label === win)]
   const d = (await look($)).decisions.find(x => x.id === id)
-  if (!canAct || !win || !choice || choice.action) {
+  if (!canAct || !win || !choice || (choice.action && !full)) {
     const why = risky ? ': it is hard to undo, so it is yours to decide' : s.judgedRun >= JUDGED_IN_A_ROW && s.mode === 'auto' ? ': three were answered in a row, so this one is yours' : choice?.action ? ': it is a button only you can press' : ''
     const text = d?.advice ?? (win ? `Judges recommend "${win}"` : d?.result ?? '')
     if (text) await note($, `⚖ ${text}${why}`)

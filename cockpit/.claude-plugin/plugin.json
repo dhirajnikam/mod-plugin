@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "description": "Cockpit: progress by flow, an autopilot that works until the judges agree it is done, agents with trackers, memory and testers, codebase memory with a feature map, a Rules tab for hooks and permissions, a Tickets tab for Jira and Notion, and a git graph, around the prompt and in a side pane",
   "types": "./types/index.d.ts",
   "author": {
@@ -44,12 +44,13 @@
     "mode": {
       "type": "string",
       "title": "Judges",
-      "description": "auto: the judges decide, and only advise on what is hard to undo; ask: they advise, you decide; off: no judges.",
+      "description": "auto: the judges decide, and only advise on what is hard to undo; ask: they advise, you decide; off: no judges; full: the judges decide everything, and an autopilot with a budget or time limit pushes, opens and merges pull requests, never pauses for you, and resumes when a session starts.",
       "default": "auto",
       "options": [
         "auto",
         "ask",
-        "off"
+        "off",
+        "full"
       ]
     },
     "judgeModels": {
