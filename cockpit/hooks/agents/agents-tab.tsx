@@ -451,11 +451,10 @@ export function Agents($: $, v: V) {
         </Box>
       )}
       <Box flexDirection="column">
-        <Fold v={v} id="fold-settings" open={!!s.ui.collapsed['ag-settings']} label="Settings" note={`both testers ${s.testAgents ? 'on' : 'off'} · verify each turn ${s.autoVerify ? 'on' : 'off'} · notices ${s.notifyDone !== false ? 'on' : 'off'}`} onPress={() => setUi($, ui => ({ collapsed: { ...ui.collapsed, 'ag-settings': !ui.collapsed['ag-settings'] } }))} />
+        <Fold v={v} id="fold-settings" open={!!s.ui.collapsed['ag-settings']} label="Settings" note={`both testers ${s.testAgents ? 'on' : 'off'} · verify each turn ${s.autoVerify ? 'on' : 'off'}`} onPress={() => setUi($, ui => ({ collapsed: { ...ui.collapsed, 'ag-settings': !ui.collapsed['ag-settings'] } }))} />
         {s.ui.collapsed['ag-settings'] && <Check v={v} id="testagents" on={s.testAgents} label="Test each agent's work: a positive and a negative tester" onPress={() => set($, st => ({ testAgents: !st.testAgents }))} />}
         {s.ui.collapsed['ag-settings'] && <Check v={v} id="choosemodel" on={s.chooseModel} label="Choose model and effort for me" onPress={() => set($, st => ({ chooseModel: !st.chooseModel }))} />}
         {s.ui.collapsed['ag-settings'] && <Check v={v} id="autoverify" on={s.autoVerify} label="Verify after each turn that changes files" onPress={() => set($, st => ({ autoVerify: !st.autoVerify }))} />}
-        {s.ui.collapsed['ag-settings'] && <Check v={v} id="notify-done" on={s.notifyDone !== false} label="Tell me when work is done (while I am not watching this pane; a daily budget warns regardless)" onPress={() => set($, st => ({ notifyDone: st.notifyDone === false }))} />}
       </Box>
         </Box>
       )}

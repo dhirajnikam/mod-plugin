@@ -259,19 +259,6 @@ test('DONE claim on the third no-change cycle is judged, not paused', { timeoutM
   expect(d).toContain('AUTOPILOT · DONE')
 })
 
-test("while the autopilot runs, each cycle's end tells you once, with its milestones and spend, instead of a turn's notice", { timeoutMs: 20_000 }, async ($, on) => {
-  const log = stand(on)
-  await $.command.run({ command: 'cockpit', args: 'task tidy the docs' } as never)
-  await settle()
-  log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: tidy the docs\n- [x] readme: links pass\n- [ ] guide: links pass\n'
-  await cycle($, log, 'Ticked the readme.\nAUTOPILOT: CONTINUE guide')
-  const cycleNotes = log.notices.filter(x => x.title?.startsWith('Autopilot cycle'))
-  expect(cycleNotes.length).toBe(1)
-  expect(cycleNotes[0]!.title).toBe('Autopilot cycle 1 done')
-  expect(cycleNotes[0]!.text).toMatch(/^1 of 2 milestones ticked · \$\d+\.\d\d spent$/)
-  expect(log.notices.some(x => x.title === 'Claude is done')).toBe(false)
-})
-
 test('Full with a limit never pauses for a stall, and its prompt lets Claude push, open and merge the pull request', { timeoutMs: 20_000 }, async ($, on) => {
   const log = stand(on)
   await $.command.run({ command: 'cockpit', args: 'mode full' } as never)

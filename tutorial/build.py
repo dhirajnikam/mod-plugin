@@ -37,13 +37,13 @@ SLIDES = [
      "<p>Needs Claude Code <b>2.1.275</b> or later. At the prompt of a session, type:</p>"
      + code("/plugin install cockpit --marketplace dhirajnikam/mod-plugin")
      + ul("Answer <b>y</b> to add the marketplace", "Pick a scope: you everywhere, or one project",
-          "Setup asks for theme, judges, testing and a daily budget", "Change any of it later in <code>/config</code>")
+          "Setup asks for theme, judges and testing", "Change any of it later in <code>/config</code>")
      + "<p>Update later with:</p>" + code("claude plugin update cockpit"),
      None,
      "First, install it. You need Claude Code version two point one point two seven five, or later. "
      "At the prompt of a Claude Code session, type the plugin install command shown on screen. "
      "Answer yes to add the repository as a marketplace, then pick a scope: you everywhere, or just one project. "
-     "The install asks how to set Cockpit up: the theme, the judges, testing, and a daily budget. "
+     "The install asks how to set Cockpit up: the theme, the judges and testing. "
      "You can change every choice later in slash config. To get later versions, run claude plugin update cockpit."),
 
     ("2 · Open the pane",
@@ -62,7 +62,7 @@ SLIDES = [
         "<b>Now</b>: what Claude is doing, changed files, checks, agents",
         "<b>Steps</b>: the task as a checklist",
         "<b>Explain this codebase</b>: Claude writes a guide",
-        "Under More: <b>Undo this turn</b>, Compact and Clear,<br>spend by day, and a daily budget")
+        "Under More: <b>Undo this turn</b>, Compact and Clear")
      + code("/cockpit explain"),
      "overview",
      "The Overview tab is your home screen. At the top, the Needs you card appears when Claude is waiting on a question, "
@@ -71,7 +71,7 @@ SLIDES = [
      "The steps of the task are a simple checklist, with the current step in bold. "
      "Press Explain this codebase, or type slash cockpit explain, and Claude writes a guide to your project that you can then ask it to change. "
      "Under More, you will find Undo this turn, which puts back the files a turn changed. "
-     "You will also find the context bar with Compact and Clear, your spend by day, and an optional daily budget that warns you but never stops anything."),
+     "You will also find the context bar with Compact and Clear."),
 
     ("4 · Activity",
      ul("<b>Live feed</b>: every file read, edited or searched",

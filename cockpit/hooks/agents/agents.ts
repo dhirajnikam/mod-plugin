@@ -3,14 +3,13 @@ import type { Agent, FileOp, Ph, PlanItem } from '../../types'
 import type { $ } from '../core/core'
 import { set, look, toast, note, homeDir, submitPrompt } from '../core/core'
 import { saveHistory, summary } from '../core/history'
-import { tellDone } from '../core/notify'
 import { cockpitDir } from '../core/repos'
 import { plural } from '../core/text'
 import { refreshRepo, decideCommit } from '../git/git'
 import { afterChange } from '../git/git-form'
 import { importers, memoryKey } from '../memory/memory'
 import { updateMemory } from '../memory/memory-io'
-import { expertName, agentName, EXPERTS, similarRuns, recallOf, PIPELINES, parseReport, reportPart, verifyState, parseCases, AGENT_TYPES, TESTERS, shortType, passedOf } from '../core/experts'
+import { expertName, agentName, EXPERTS, similarRuns, recallOf, PIPELINES, parseReport, verifyState, parseCases, AGENT_TYPES, TESTERS, shortType, passedOf } from '../core/experts'
 import { pickRun, pickLabel } from './pick'
 import { agentSpec, startOf, registerIsolated, worktreeToRun, keepWorktree, measureWorktree } from './worktrees-io'
 import { startBegun, isOwnStart, handoffSent, takeHandoff, nextHandoff, plainType, pipelineStarting, planTaken, spawned, testedAgent } from './registry'
@@ -257,11 +256,7 @@ async function advancePipeline($: $, agentId: string, answer: string, aborted: b
     await toast($, `${label} pipeline done`)
     await note($, `⧉ ${label} pipeline done · ${reports.length} experts`)
     const after = await look($)
-    // A notice while you are not watching: passed, or the first case that failed
     const vs = verifyState(after.agents)
-    // The first failing case of this run's testers (the latest Prover and Breaker), never an older run's
-    const failing = vs.cases.find(c => c.st === 'fail')
-    await tellDone($, `pipeline:${p.name}:${p.at}:${agentId}`, { kind: 'pipeline', label, passed: p.name === 'verify' ? vs.passed : true, ...(failing ? { failing: failing.n } : {}) })
     // The testers may have written files since the turn's end read the repository
     await workChanged($, { by: 'verify', passed: p.name === 'verify' && vs.passed })
     return
@@ -351,32 +346,15 @@ export async function testAgent($: $, id: string, auto: boolean) {
   await startPipeline($, 'verify', { for: id, prior })
 }
 
-// A finished agent for its notice, with what it found: its REPORT, or the first line of a report that has no such lines
-const finished = (a: Agent) => ({ ...a, found: reportPart(a.report, 'REPORT') || (reportPart(a.report, 'HANDOFF') ? '' : (a.report.split('\n')[0] ?? '')) })
-
-// A subagent's turn ended: its record, what it changed in its worktree, a notice, its pipeline's next step, then its
-// tests and its commit. batch: the agents that finished while others of theirs still ran, for the one notice when the
-// last is done; the caller keeps it between calls
-export async function agentTurnEnd($: $, agentId: string, answer: string, aborted: boolean, failed: boolean, batch: Set<string>) {
+// A subagent's turn ended: its record, what it changed in its worktree, its pipeline's next step, then its tests and
+// its commit
+export async function agentTurnEnd($: $, agentId: string, answer: string, aborted: boolean, failed: boolean) {
   // A pipeline's own step is tested by the pipeline (Build ends in both testers); any other run that changed files is tested here
   const isStep = (await look($)).pipeline?.agentId === agentId
   await finishAgent($, agentId, answer, aborted, failed)
   // One that ran in its own worktree: what it changed there, against where it started
   const inWorktree = !!(await look($)).agents.find(x => x.id === agentId)?.worktree
   if (inWorktree && !(await measureWorktree($, agentId).catch(() => null))) await toast($, 'Could not read what the agent changed in its worktree; Bring back reads it again')
-  const all = (await look($)).agents
-  const fin = all.find(x => x.id === agentId)
-  const busy = all.filter(x => x.id !== agentId && x.status === 'running' && !x.for)
-  // A notice while you are not watching; a pipeline's step tells you with its pipeline instead. One you stopped
-  // yourself needs no notice; several that ran together tell you once, when the last is done
-  if (!isStep && fin && fin.status !== 'stopped' && !aborted) {
-    if (busy.length) batch.add(agentId)
-    else {
-      const ran = [...batch].map(id => all.find(x => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x && x.status !== 'stopped')
-      batch.clear()
-      await tellDone($, `agent:${[...ran.map(x => x.id), agentId].join(',')}`, ran.length ? { kind: 'agents', agents: [...ran, fin].map(finished) } : { kind: 'agent', agent: finished(fin) }).catch(() => null)
-    }
-  }
   await advancePipeline($, agentId, answer, aborted)
   // Its work is in its worktree, not your tree: the testers and auto-commit, which work on your tree, wait for Bring back
   if (!isStep && !aborted && !inWorktree) await testAgent($, agentId, true)

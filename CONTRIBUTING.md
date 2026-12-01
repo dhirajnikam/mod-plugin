@@ -51,7 +51,7 @@ through the code.
 |---|---|
 | `cockpit/hooks/register.tsx` | the event hooks, in order: prompts, tool calls, turns, agents, the judges |
 | `cockpit/hooks/commands.ts`, `acts.ts`, `turn-io.ts`, `live.ts` | the `/cockpit` command; the actions another plugin can call by name (a `switch`, see [ADR 0001](docs/adr/0001-acts-stays-a-switch.md)); a turn's start and end; the live-figure timers |
-| `cockpit/hooks/core/` | the state (`core.ts`, the one file that declares it; the rest read it with `look()` and change it with `set()`), repos, history, spend, notices, text helpers, themes, the experts table (`experts.ts`) |
+| `cockpit/hooks/core/` | the state (`core.ts`, the one file that declares it; the rest read it with `look()` and change it with `set()`), repos, history, text helpers, themes, the experts table (`experts.ts`) |
 | `cockpit/hooks/flows/`, `git/`, `agents/`, `judges/`, `memory/`, `rules/` | one folder per feature; where a feature has the pair, `x.ts` is its pure logic and `x-io.ts` its engine I/O; `x-tab.tsx` is its tab in the pane |
 | `cockpit/hooks/pane/` | the side pane: the whole pane with the open tab (`full-pane.tsx`), its header and tab row, the Overview tab, and `tabs.ts`, the one table of tabs |
 | `cockpit/hooks/ui/` | `shared.tsx` for the pieces the tabs share, `svg.ts` for the SVG drawings |

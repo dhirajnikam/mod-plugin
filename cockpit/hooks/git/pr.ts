@@ -1,9 +1,8 @@
 import type { $ } from '../core/core'
 import { look, toast, set } from '../core/core'
-import { tellDone } from '../core/notify'
 import { repoRoot } from '../core/repos'
 import { gh } from './accounts'
-import { parsePr, ciKey } from './git-form'
+import { parsePr } from './git-form'
 
 // Fix failing checks: Claude is handed each failing check's name and the end of its failed steps' log (GitHub Actions
 // only; another CI's check goes with its link), and asked to find the cause and fix it
@@ -28,11 +27,9 @@ export async function fixChecks($: $) {
 let prReads = 0
 // When gh was last asked, so a pending run is read again every 30 s, not on every 15 s tick
 let prAt = 0
-// The branch and PR last seen with a check pending ("feat/x#7"): kept through an unreadable answer, so the read that
-// finds the run finished still tells you
+// The branch and PR last seen with a check pending ("feat/x#7"): kept through an unreadable answer, so polling goes
+// on until the run is read as finished
 let pendingPr = ''
-// Runs seen starting (a PR found pending that was not before), so each run's notice has a key of its own
-let runs = 0
 // Reads still to make after a push although nothing shows pending yet (GitHub takes a while to start the new run),
 // and reads in a row gh could not answer (asking stops after 10, about 5 minutes)
 let armed = 0
@@ -67,14 +64,12 @@ export async function loadPr($: $, opt: { pushed?: boolean } = {}) {
   unreadable = pr.checks.unknown ? unreadable + 1 : 0
   if (pr.checks.unknown) return
   if (pr.checks.pending > 0) {
-    if (pendingPr !== key) runs++
     pendingPr = key
     armed = 0
   }
   else if (pendingPr === key) {
-    // The same PR was pending and now none is: the run finished; one notice (while you are not watching)
+    // The same PR was pending and now none is: the run finished
     pendingPr = ''
-    if (pr.checks.pass + pr.checks.fail > 0) await tellDone($, ciKey(br, pr.number, runs, pr.checks.fail === 0), { kind: 'ci', number: pr.number, title: pr.title, passed: pr.checks.fail === 0, failing: pr.checks.failing[0]?.name }).catch(() => null)
   }
 }
 

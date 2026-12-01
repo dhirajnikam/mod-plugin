@@ -30,14 +30,14 @@ const start = async ($: any) => {
   await $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never).catch(() => null)
   await new Promise(res => (globalThis as any).setTimeout(res, 50))
 }
-const chosen = { theme: 'nord', mode: 'ask', testAgents: false, autoVerify: true, notifyDone: true, dailyBudget: 5 }
+const chosen = { theme: 'nord', mode: 'ask', testAgents: false, autoVerify: true }
 
 test('a first run takes what the install screen chose, saves it, and says where to change it', { options: chosen, timeoutMs: 20_000 }, async ($, on) => {
   const store: Record<string, any> = {}
   const notes: string[] = []
   stand(on, store, notes)
   await start($)
-  expect(store.prefs).toMatchObject({ theme: 'nord', mode: 'ask', testAgents: false, autoVerify: true, dailyBudget: 5 })
+  expect(store.prefs).toMatchObject({ theme: 'nord', mode: 'ask', testAgents: false, autoVerify: true })
   expect(notes.join()).toContain('Cockpit is set up')
 })
 
@@ -51,15 +51,14 @@ test('an upgrade keeps the settings it saved, whatever the options say, and is n
   expect(notes.join()).not.toContain('Cockpit is set up')
 })
 
-test('/config changing one field changes that one; a /cockpit choice of another stands', { options: { ...chosen, mode: 'off', dailyBudget: 0 }, timeoutMs: 20_000 }, async ($, on) => {
+test('/config changing one field changes that one; a /cockpit choice of another stands', { options: { ...chosen, mode: 'off', }, timeoutMs: 20_000 }, async ($, on) => {
   // nord and ask applied before; since then /cockpit theme picked paper
-  const store: Record<string, any> = { prefs: { theme: 'paper', mode: 'ask', dailyBudget: 5 }, appliedOptions: chosen }
+  const store: Record<string, any> = { prefs: { theme: 'paper', mode: 'ask' }, appliedOptions: chosen }
   stand(on, store, [])
   await start($)
   expect(store.prefs.theme).toBe('paper')
   expect(store.prefs.mode).toBe('off')
   // 0 is no budget
-  expect(store.prefs.dailyBudget).toBeUndefined()
 })
 
 test('the judges vote on haiku unless the setting mixes models in, seat by seat; an unknown setting is fast', () => {
@@ -69,4 +68,12 @@ test('the judges vote on haiku unless the setting mixes models in, seat by seat;
   expect([0, 1, 2].map(seatModel)).toEqual(['haiku', 'sonnet', 'haiku'])
   setJudgeModels('bogus')
   expect(seatModel(4)).toBe('haiku')
+})
+
+test('settings an older version stored and this one no longer has are ignored, and not written back', { options: chosen, timeoutMs: 20_000 }, async ($, on) => {
+  const store: Record<string, any> = { prefs: { theme: 'black', dailyBudget: 5, notifyDone: false, budgetWarned: { day: '2026-11-09', level: 'over' } }, appliedOptions: chosen }
+  stand(on, store, [])
+  await start($)
+  await $.command.run({ command: 'cockpit', args: 'focus on' } as never)
+  expect(store.prefs).toEqual({ theme: 'black', focus: true })
 })

@@ -5,6 +5,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Removed
+- `/cockpit restructure` and the Activity tab's Structure section (Propose a structure). Claude can still be asked to
+  propose a layout in a plain prompt.
+- Done notices: the "Tell me when work is done" setting and every notice for a finished turn, agent, pipeline,
+  autopilot cycle and CI run. Claude Code's own notifications replace them.
+- The daily budget and the spend by day: the "Daily budget ($)" setting and its 80% and 100% warnings, the band's
+  "$x of $y today", and the Overview's spend bars and costliest sessions. The session's own cost still shows. Each
+  session no longer saves its spend in `.cockpit/history.json`; old stored settings and records are ignored.
+- The `agents` count of the model and effort pick, which was recorded and never used.
+
 ## [0.16.2] - 2026-12-01
 
 ### Fixed

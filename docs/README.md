@@ -1,11 +1,11 @@
 # Cockpit docs
 
-- [Overview tab](overview.md): what Claude is doing now, the steps and the approach; the codebase guide; Restructure; under More the
-  ring, agents as a neural view, context, decisions, Undo this turn, spend by day and the daily budget; the band,
+- [Overview tab](overview.md): what Claude is doing now, the steps and the approach; the codebase guide; under More the
+  ring, agents as a neural view, context, decisions and Undo this turn; the band,
   spinner and chat; Focus and themes
 - [Activity tab and codebase memory](activity.md): the live feed, the feature map, impact, features and the project tree
 - [Agents tab, the experts and agent memory](agents.md): pipelines, trackers, connections, the testers, making agents,
-  agents in their own worktree, the model and effort chosen for each, and notices when work is done
+  agents in their own worktree and the model and effort chosen for each
 - [Git](git.md): several repositories in one folder, the next commit, the git graph, commit modes, branches and accounts, and the branch's pull request
   with its checks, kept live while a check runs
 - [Rules tab](rules.md): what loads every session, hooks, permission rules, MCP servers, skills and instructions, for

@@ -21,8 +21,7 @@ Requires Claude Code 2.1.275 or later. At the prompt of a Claude Code session, t
 ```
 
 Answer `y` to add this repository as a marketplace, then pick a scope: you everywhere, or one project. Cockpit loads
-at once; `/cockpit` opens its pane. **Setup on install**: the install asks how to set it up (theme, judges and their models, testing, a
-daily budget); every choice is a row in `/config` later. Later versions arrive with `claude plugin update cockpit`.
+at once; `/cockpit` opens its pane. **Setup on install**: the install asks how to set it up (theme, judges and their models, testing); every choice is a row in `/config` later. Later versions arrive with `claude plugin update cockpit`.
 
 ## A tour
 
@@ -30,7 +29,7 @@ Every tab opens on one plain sentence of what is happening and the few things yo
 
 | Tab | What you see and do |
 |---|---|
-| [**Overview**](docs/overview.md) | One plain sentence of what Claude is doing now, then changed files, checks, agents and the pull request; the steps as a checklist and the last decisions as short sentences; a **codebase guide** Claude writes and you refine; under More: the progress ring, the agents as a neural view, context with Compact and Clear, **Undo this turn** on each earlier flow, and **spend by day** with an optional **daily budget** |
+| [**Overview**](docs/overview.md) | One plain sentence of what Claude is doing now, then changed files, checks, agents and the pull request; the steps as a checklist and the last decisions as short sentences; a **codebase guide** Claude writes and you refine; under More: the progress ring, the agents as a neural view, context with Compact and Clear, **Undo this turn** on each earlier flow |
 | [**Activity**](docs/activity.md) | A live feed of every file read, edited or searched; your codebase's features as a map, with what is being worked on lit; the impact of a change |
 | [**Agents**](docs/agents.md) | Build, Verify and Review pipelines; the **model and effort** for each agent chosen from its task; six experts and agents you describe in plain words; each agent's progress, who started it, and two testers on every change; agents **in their own worktree** (Claude Code's isolation) with Bring back and Remove; a notice when work is done while you are not watching |
 | [**Git**](docs/git.md) | **Several repositories** in one folder, with a picker; the next commit, written from the diff; commit modes from manual to automatic; a git graph of every branch; the branch's **pull request** with its review and CI checks, kept live while a check runs, and Fix failing checks |
@@ -63,7 +62,6 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 | `/cockpit run <agents> [-- task]` | run [the experts](docs/agents.md#the-experts) at once: planner, builder, reviewer, prover, breaker, scribe |
 | `/cockpit test` | run the Verify pipeline now |
 | `/cockpit explain` | Claude writes (or refreshes) a [codebase guide](docs/overview.md#codebase-guide) at `docs/CODEBASE.md` that you can then ask it to change |
-| `/cockpit restructure [what for]` | agents research the web for your stack's practices and Claude [proposes a structure](docs/overview.md#restructure), for a new project or an old one; nothing moves until you run `/cockpit restructure agree` |
 | `/cockpit mode <auto\|ask\|off\|full>` | the judges decide, advise, or stay off; **full**: they decide everything and the autopilot runs [fully on its own](docs/autopilot.md#full-mode-fully-on-its-own) |
 | `/cockpit flow <plan\|task\|build\|docs\|check\|answer>` | put the current task on another [flow](docs/flows.md) (where its steps come from) |
 | `/cockpit focus [on\|off]` | hide or show Claude's tool activity in the chat |
