@@ -4,6 +4,7 @@ import { loadAccounts, ghUse, gh } from './accounts'
 import { base, firstLine } from '../core/text'
 import type { $ } from '../core/core'
 import { look, set, setUi, toast, note, claim, release } from '../core/core'
+import { patchFlow } from '../flows/flows'
 import { repoRoot, git, repoInfo, prefsKey, moveSaved, branchOf, rediscover, SKIP } from '../core/repos'
 import { TYPES, BASE_BRANCHES, parseCommit, baseFor, inferType, branchName, commitMsg } from './git-form'
 import { verifyState } from '../core/experts'
@@ -205,7 +206,7 @@ export async function commit($: $, auto: boolean, plan?: Pending) {
   }
   await set($, st => ({
     commits: [{ sha, auto, msg, meta: [br, `${files.length} files`, ...extra].join(' · ') }, ...st.commits].slice(0, 30),
-    flows: st.flows.map((f, i) => (i === st.flows.length - 1 ? { ...f, commit: sha, reached: f.reached.includes('Commit') ? f.reached : [...f.reached, 'Commit'] } : f)),
+    flows: patchFlow(st.flows, 'last', f => ({ commit: sha, reached: f.reached.includes('Commit') ? f.reached : [...f.reached, 'Commit'] })),
     staged: {},
     pending: null,
     // The next commit starts from a fresh subject; the branch now is the checkout's

@@ -1,5 +1,6 @@
 import type { $ } from '../core/core'
 import { set, toast } from '../core/core'
+import { onFlow } from '../flows/flows-io'
 import { repoRoot } from '../core/repos'
 import { refreshRepo } from './git'
 import type { Run } from './turns'
@@ -31,7 +32,7 @@ async function snapTurnNow($: $, flowId: string | undefined, which: 'before' | '
   // Outside a repository the plan's first git command fails, and no snapshot is made
   const r = await snapshot(ref, run)
   if (!r.commit) return
-  await set($, st => ({ flows: st.flows.map(f => (f.id === flowId ? { ...f, snap: { ...f.snap, [which]: true } } : f)) }))
+  await onFlow($, flowId, f => ({ snap: { ...f.snap, [which]: true } }))
   if (which === 'after') await pruneTurns(run)
 }
 
@@ -46,7 +47,7 @@ export async function undoFlow($: $, flowId: string) {
   const r = await mine
   if (r.refuse.length) return toast($, `Not undone: changed since that turn ended: ${r.refuse.slice(0, 3).join(', ')}${r.refuse.length > 3 ? ` and ${r.refuse.length - 3} more` : ''}`)
   if (!r.done) return toast($, `Not undone: ${r.error}`)
-  await set($, st => ({ flows: st.flows.map(f => (f.id === flowId ? { ...f, snap: { ...f.snap, undone: true } } : f)) }))
+  await onFlow($, flowId, f => ({ snap: { ...f.snap, undone: true } }))
   await refreshRepo($)
   const n = r.restore.length + r.remove.length
   await toast($, n ? `Undone: ${r.restore.length} restored, ${r.remove.length} removed · the files as they were just before: ${turnRef(flowId, 'undone')}` : 'That turn changed no files')

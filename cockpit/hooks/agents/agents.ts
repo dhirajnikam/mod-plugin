@@ -13,6 +13,8 @@ import { expertName, agentName, EXPERTS, similarRuns, recallOf, PIPELINES, parse
 import { pickRun, pickLabel } from './pick'
 import { plainType, twinSpec, registerIsolated, worktreeToRun, keepWorktree, takeWorktree, measureWorktree } from './worktrees-io'
 import { EDIT_TOOLS } from '../flows/tools'
+import { reachStep } from '../flows/flows'
+import { onFlow } from '../flows/flows-io'
 
 // The agents the Agents tab keeps, and the early plans held for agents with no row yet
 const AGENTS_KEPT = 40
@@ -236,8 +238,7 @@ export async function startPipeline($: $, name: string, opts: { for?: string; pr
     await set($, st => ({
       pipeline: { name, steps: def.steps, index: 0, agentId: '', reports: opts.prior ?? [], at, ...(opts.for ? { for: opts.for } : {}) },
       // Verify counts toward the flow it tests: the last one, running or just closed; before any prompt there is none
-      ...(st.flows.length ? { reached: st.reached.includes('Verify') ? st.reached : [...st.reached, 'Verify'] } : {}),
-      flows: st.flows.map((f, i) => (i === st.flows.length - 1 && !f.reached.includes('Verify') ? { ...f, reached: [...f.reached, 'Verify'] } : f)),
+      ...(st.flows.length ? reachStep(st, 'Verify') : {}),
     }))
     // A pipeline's experts hand their work on through your tree: never a worktree of their own
     await bindExpert($, await runExpert($, def.steps[0] ?? '', opts.prior ?? [], { inTree: true }))
@@ -365,7 +366,7 @@ export function agentToolCall($: $, agentId: string, tool: string, input: Record
 export async function agentToolDone($: $, tool: string, input: Record<string, unknown>, op: FileOp | null) {
   if (!EDIT_TOOLS.includes(tool)) return
   await updateMemory($, String(input.file_path ?? input.notebook_path ?? ''))
-  if (op) await set($, s => ({ flows: s.flows.map((f, i) => (i === s.flows.length - 1 && f.status === 'running' ? { ...f, add: f.add + op.add, del: f.del + op.del } : f)) }))
+  if (op) await onFlow($, 'running', f => ({ add: f.add + op.add, del: f.del + op.del }))
 }
 
 // Tests an agent's run: the Verify pipeline (the Prover proves it works, then the Breaker tries to break it), briefed

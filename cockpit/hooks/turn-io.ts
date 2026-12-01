@@ -12,12 +12,9 @@ import { refreshRepo, followEdit, decideCommit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
-import { flowOf, applyPlan } from './flows/flows'
+import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf } from './flows/flows'
+import { onFlow } from './flows/flows-io'
 import { stepOf, activityOf, isEditTool } from './flows/tools'
-
-// The repository's changes as one text: a turn changed files when it differs at the turn's end, however the turn
-// edited them (Edit and Write, a shell command, a script, a formatter)
-export const changesOf = (c: { path: string; meta: string }[]) => c.map(x => `${x.path} ${x.meta}`).join('\n')
 
 // The flow-opening half of a prompt: a new flow, the repo read first; returns its id and the repo's changes as they
 // stood, to compare at the turn's end
@@ -26,41 +23,21 @@ export async function openFlow($: $, text: string, now: number) {
   const changes = (await look($)).repo.changed
   const id = `f${now}`
   const task = text.trim().split('\n')[0] ?? ''
-  await set($, s => ({
-    task,
-    turnStart: now,
-    isWorking: true,
-    activity: 'Reading the request',
-    reached: ['Understand'],
-    flows: [...s.flows.map(f => (f.status === 'running' ? { ...f, status: 'aborted' as const, endedAt: now } : f)), { id, task, startedAt: now, status: 'running' as const, reached: ['Understand'], ops: 0, add: 0, del: 0, decisions: 0, commit: '', costAt: s.cost }].slice(-30),
-  }))
+  await set($, s => openedFlow(s, id, task, now))
   return { id, changes }
 }
 
 // The flow openFlow opened, taken back for a prompt that was refused: no turn runs. was: the state before openFlow
 // A flow that was running then, and that openFlow closed to open this one, runs again as it did
 export function dropFlow($: $, id: string, was: Ph) {
-  return set($, s => {
-    const flows = s.flows
-      .filter(f => f.id !== id)
-      .map(f => {
-        if (f.status !== 'aborted' || !was.flows.some(w => w.id === f.id && w.status === 'running')) return f
-        const { endedAt: _, ...open } = f
-        return { ...open, status: 'running' as const }
-      })
-    return { task: was.task, turnStart: was.turnStart, isWorking: was.isWorking && flows.at(-1)?.status === 'running', activity: was.activity, reached: was.reached, flows }
-  })
+  return set($, s => droppedFlow(s, id, was))
 }
 
 // A turn that carries on the last flow: it runs again, one turn more, its plan and steps kept
 export async function resumeFlow($: $, now: number) {
   await refreshRepo($)
   const changes = (await look($)).repo.changed
-  await set($, s => {
-    const f = s.flows[s.flows.length - 1]!
-    const { endedAt: _, ...open } = f
-    return { task: f.task, turnStart: now, isWorking: true, activity: 'Carrying on', reached: f.reached, flows: [...s.flows.slice(0, -1), { ...open, status: 'running' as const, turns: (f.turns ?? 1) + 1 }] }
-  })
+  await set($, s => resumedFlow(s, now))
   return { changes }
 }
 
@@ -70,8 +47,7 @@ export function toolStarted($: $, tool: string, input: Record<string, unknown>, 
   return set($, s => ({
     activity: activityOf(tool, input),
     ...(op ? { ops: [...s.ops, op].slice(-200) } : {}),
-    ...(step && !s.reached.includes(step) ? { reached: [...s.reached, step] } : {}),
-    flows: s.flows.map((f, i) => (i === s.flows.length - 1 && f.status === 'running' ? { ...f, ops: f.ops + (op ? 1 : 0), add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), reached: step && !f.reached.includes(step) ? [...f.reached, step] : f.reached } : f)),
+    ...toolFlow(s, step, op),
   }))
 }
 
@@ -98,21 +74,13 @@ export async function mainTurnEnd($: $, e: { isAborted?: boolean | undefined; du
   // Everything here is the flow's the turn started in. A prompt sent as the turn ended may already have opened the
   // next (and closed this one as stopped): that one's steps and its working mark are not this turn's to end
   const flowId = turn.flow || ((await look($)).flows.at(-1)?.id ?? '')
-  await set($, st => {
-    const isLast = st.flows.at(-1)?.id === flowId
-    const mine = st.flows.find(f => f.id === flowId)
-    const was = isLast ? st.reached : (mine?.reached ?? [])
-    const reached = !e.isAborted && was.length && flowOf(isLast ? st.task : (mine?.task ?? ''), was, mine?.kind).steps.includes('Answer') && !was.includes('Answer') ? [...was, 'Answer'] : was
-    return {
-      // A question the person never answered (the turn was interrupted) waits no longer
-      waiting: '',
-      // The engine's own figure, the one the TurnDuration row is matched against
-      lastTurnMs: e.durationMs,
-      ...(isLast || st.flows.at(-1)?.status !== 'running' ? { isWorking: false, activity: 'Done' } : {}),
-      ...(isLast ? { reached } : {}),
-      flows: st.flows.map(f => (f.id === flowId && (f.status === 'running' || (!isLast && f.status === 'aborted')) ? { ...f, status: e.isAborted ? ('aborted' as const) : ('done' as const), endedAt: now, reached, ms: e.durationMs } : f)),
-    }
-  })
+  await set($, st => ({
+    // A question the person never answered (the turn was interrupted) waits no longer
+    waiting: '',
+    // The engine's own figure, the one the TurnDuration row is matched against
+    lastTurnMs: e.durationMs,
+    ...endedFlow(st, flowId, e, now),
+  }))
   await refreshRepo($)
   // The Activity tab's file list, as the turn left the project
   await loadProject($).catch(() => null)
@@ -141,7 +109,7 @@ export async function mainTurnEnd($: $, e: { isAborted?: boolean | undefined; du
     const was = new Map(turn.linesWere.map(c => [c.path, c]))
     const add = s.repo.changed.reduce((n, c) => n + Math.max(0, c.add - (was.get(c.path)?.add ?? 0)), 0)
     const del = s.repo.changed.reduce((n, c) => n + Math.max(0, c.del - (was.get(c.path)?.del ?? 0)), 0)
-    await set($, st => ({ flows: st.flows.map(f => (f.id === flowId ? { ...f, add: Math.max(f.add, add), del: Math.max(f.del, del) } : f)) }))
+    await onFlow($, flowId, f => ({ add: Math.max(f.add, add), del: Math.max(f.del, del) }))
   }
   // A notice while you are not watching: the autopilot's cycle while one runs, else the turn
   const now2 = await look($)
@@ -175,6 +143,6 @@ export async function trackPlan($: $, e: { tool: string; agentId?: string }, r: 
     return set($, s => ({ agents: s.agents.map(a => (a.id === agentId ? { ...a, plan: applyPlan(a.plan ?? [], tool, e as Record<string, unknown>, result) } : a)) }))
   }
   await set($, s => ({
-    flows: s.flows.map((f, i) => (i === s.flows.length - 1 ? { ...f, plan: applyPlan(f.plan ?? [], tool, e as Record<string, unknown>, result, s.flows.slice(0, -1).map(x => x.plan ?? [])) } : f)),
+    flows: patchFlow(s.flows, 'last', f => ({ plan: applyPlan(f.plan ?? [], tool, e as Record<string, unknown>, result, s.flows.slice(0, -1).map(x => x.plan ?? [])) })),
   }))
 }

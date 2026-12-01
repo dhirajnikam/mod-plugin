@@ -10,9 +10,9 @@ import { measure } from './core/session'
 import { syncAgents, registerExperts, discoverAgentTypes, isHandoff, takeHandoff, isOwnStart, agentSpawned, agentToolCall, agentToolDone, agentTurnEnd } from './agents/agents'
 import { expertName } from './core/experts'
 import { drawings } from './chat/drawings'
-import { writeSteps } from './flows/flows-io'
+import { writeSteps, turnBegan, turnOpened, turnDropped, turnEdited, turnEnded, carryOnNext, takeCarryOn, queuePrompt, clearQueued, takeQueued } from './flows/flows-io'
 import { toOp, isEditTool } from './flows/tools'
-import { changesOf, openFlow, dropFlow, resumeFlow, toolStarted, toolFailed, toolDone, mainTurnEnd, trackPlan } from './turn-io'
+import { openFlow, dropFlow, resumeFlow, toolStarted, toolFailed, toolDone, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
 import { refreshRepo, loadGitPrefs } from './git/git'
 import { livePr } from './git/pr'
@@ -47,28 +47,11 @@ export const register: Register = (on, options) => {
   // The live-figure timers, so a second session.start (an enable) replaces them rather than doubling them
   let timers: { cancel: () => void }[] = []
 
-  // Whether the running main turn wrote or edited a file (auto-test and auto-commit read it)
-  let changedThisTurn = false
-  // The repository's changes when the prompt was sent, to tell at the turn's end whether it changed files
-  // null until a prompt records it (a reload starts over), so a reload never commits what no turn of its changed
-  let changesAtStart: string | null = null
-  // Each changed file's lines when the turn started, so changes a shell command made count in the flow's +/−
-  let linesAtStart: Changed[] = []
-  // Prompts typed over a running turn: each opens its flow when a turn of its own starts with it
-  const queued = new Set<string>()
-  // The last prompt was a command or the engine's own: the turn it starts carries on the last flow
-  let carryOn = false
-  // The flow the running main turn belongs to, for its after-snapshot
-  let turnFlow = ''
-  // The same by the turn's id, so a turn's end finds its own flow even when the next turn started first
-  const turnFlows = new Map<string, string>()
   // A turn begins: nothing of its own changed yet, and the repository as its flow's opening read it is what its end
-  // compares with
+  // compares with (the turn bookkeeping lives in flows/flows-io.ts)
   const beginTurn = async <F extends { changes: Changed[] }>(opening: Promise<F>) => {
-    changedThisTurn = false
     const flow = await opening
-    linesAtStart = flow.changes
-    changesAtStart = changesOf(flow.changes)
+    turnBegan(flow.changes)
     return flow
   }
 
@@ -150,7 +133,7 @@ export const register: Register = (on, options) => {
     if (isHandoff(e.text)) return next(e)
     // A command (/goal) or the engine's own message: the turn it starts carries on the last flow
     if (e.command || e.isMeta || !e.text.trim()) {
-      carryOn = true
+      carryOnNext()
       return next(e)
     }
     const now = await $.clock.now()
@@ -158,11 +141,11 @@ export const register: Register = (on, options) => {
     // Typed over a running turn: that turn and its flow go on; this one opens its own flow if a turn starts with it
     if (e.turnId) {
       const r = await next(e)
-      if (!('drop' in r && r.drop)) queued.add((r.text ?? e.text).trim())
+      if (!('drop' in r && r.drop)) queuePrompt((r.text ?? e.text).trim())
       return r
     }
     // Idle, so any prompt typed over an earlier turn has run or was read inside it
-    queued.clear()
+    clearQueued()
     const was = await look($)
     const flow = await beginTurn(openFlow($, e.text, now))
     // Files changed since the last turn (an editor, a checkout) join the memory, in the background so the prompt is not held
@@ -173,7 +156,7 @@ export const register: Register = (on, options) => {
     const r = await next(cue ? { ...e, context: [...(e.context ?? []), cue] } : e)
     // Refused beneath (a settings hook's block, the engine's limit): no turn runs, so no flow either
     if ('drop' in r && r.drop) {
-      changesAtStart = null
+      turnDropped()
       await dropFlow($, flow.id, was)
       return r
     }
@@ -189,8 +172,7 @@ export const register: Register = (on, options) => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId) return next(e)
     const text = e.text.trim()
-    const carried = carryOn || !text
-    carryOn = false
+    const carried = takeCarryOn() || !text
     if (takeHandoff(e.text)) return next(e)
     const now = await $.clock.now()
     const s = await look($)
@@ -199,7 +181,7 @@ export const register: Register = (on, options) => {
       const flow = await beginTurn(openFlow($, task, now))
       void writeSteps($, flow.id, task).catch(() => null)
     }
-    if (text && queued.delete(text)) await fresh(text)
+    if (text && takeQueued(text)) await fresh(text)
     else if (last?.status !== 'running') {
       const goalAfter = s.goal && (!last || s.goal.at > (last.endedAt ?? last.startedAt))
       if (goalAfter) await fresh(`Goal: ${s.goal!.text}`)
@@ -208,12 +190,8 @@ export const register: Register = (on, options) => {
     }
     // The working tree as it is before Claude's first tool call, to undo this turn by; the flow is kept for its end,
     // which may run after the next turn has opened another
-    turnFlow = (await look($)).flows.at(-1)?.id ?? ''
-    if (e.turnId) {
-      turnFlows.set(e.turnId, turnFlow)
-      // A turn whose end never came leaves its entry: the oldest goes
-      if (turnFlows.size > 20) turnFlows.delete(turnFlows.keys().next().value!)
-    }
+    const turnFlow = (await look($)).flows.at(-1)?.id ?? ''
+    turnOpened(e.turnId, turnFlow)
     await snapTurn($, turnFlow, 'before').catch(() => null)
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -254,7 +232,7 @@ export const register: Register = (on, options) => {
       return r
     }
     // Set before anything awaits, so a failure below does not lose it
-    if (isEditTool(e.tool) || op?.op === 'Delete') changedThisTurn = true
+    if (isEditTool(e.tool) || op?.op === 'Delete') turnEdited()
     await toolDone($, e.tool, op)
     return r
   }).catch(($, e, next) => next(e))
@@ -326,19 +304,10 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     // This turn's figures, taken before anything awaits: the next turn may start while this hook still runs, and a
     // failure below must not carry them into it
-    const own = e.agentId ? undefined : turnFlows.get(e.turnId)
-    const turn = { changed: changedThisTurn, atStart: changesAtStart, linesWere: linesAtStart, flow: own ?? turnFlow }
-    if (!e.agentId) {
-      changedThisTurn = false
-      changesAtStart = null
-      turnFlows.delete(e.turnId)
-      // A turn with no start of its own here (a hand-off's) must not end the flow of an earlier one; a next turn that
-      // started first keeps its own
-      if (own === undefined || own === turnFlow) turnFlow = ''
-    }
+    const turn = e.agentId ? undefined : turnEnded(e.turnId)
     const r = await next(e)
     if (e.agentId) await agentTurnEnd($, e.agentId, e.answer, e.isAborted, e.reason === 'error', batch)
-    else await mainTurnEnd($, e, turn)
+    else if (turn) await mainTurnEnd($, e, turn)
     return r
   }).catch(async ($, e, next) => {
     // Whatever failed, the main turn is over: the band and the timers must not think it still runs
