@@ -5,6 +5,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- The Rules tab no longer writes over a change made since it read the file: every write reads the file again first; a JSON file (settings, `.mcp.json`) gets the one change applied again to the fresh content, and `CLAUDE.md` or a `SKILL.md` that changed is left as it is, with a toast.
+
 ## [0.16.2] - 2026-12-01
 
 ### Fixed
