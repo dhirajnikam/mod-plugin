@@ -10,7 +10,7 @@ import { measure } from './core/session'
 import { syncAgents, registerExperts, discoverAgentTypes, isHandoff, takeHandoff, isOwnStart, agentSpawned, agentToolCall, agentToolDone, agentTurnEnd } from './agents/agents'
 import { expertName } from './core/experts'
 import { drawings } from './chat/drawings'
-import { writeSteps, turnBegan, turnOpened, turnDropped, turnEdited, turnEnded, carryOnNext, takeCarryOn, queuePrompt, clearQueued, takeQueued } from './flows/flows-io'
+import { writeSteps, turnBegan, turnOpened, turnDropped, turnEdited, turnEnded, carryOnNext, takeCarryOn, queuePrompt, clearQueued, takeQueued, resetTurns } from './flows/flows-io'
 import { toOp, isEditTool } from './flows/tools'
 import { openFlow, dropFlow, resumeFlow, toolStarted, toolFailed, toolDone, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
@@ -41,6 +41,7 @@ async function sawRefusal($: Parameters<typeof note>[0], tool: string, r: { deny
 // The hooks module: every hook Cockpit registers, in the order the engine runs them for one event. Each hook keeps
 // its `next` here; the work around it lives with its feature (commands.ts, core/, flows/, agents/, judges/, git/, memory/)
 export const register: Register = (on, options) => {
+  resetTurns()
   setJudgeModels(options.judgeModels)
   // Root of the session's working directory, for relative paths
   let root = ''

@@ -19,6 +19,12 @@ let turns: Turns = noTurns()
 let queued: string[] = []
 // The last prompt was a command or the engine's own: the turn it starts carries on the last flow
 let carryOn = false
+// A fresh registration starts with none of the last one's turns, as when this state lived in register()'s closure
+export function resetTurns() {
+  turns = noTurns()
+  queued = []
+  carryOn = false
+}
 export const turnBegan = (changes: Changed[]) => void (turns = beginTurn(turns, changes))
 export const turnOpened = (turnId: string, flow: string) => void (turns = openTurn(turns, turnId, flow))
 export const turnDropped = () => void (turns = dropTurn(turns))

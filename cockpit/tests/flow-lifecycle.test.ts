@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Flow, Ph } from '../types'
+import { register } from '../hooks/register'
+import { queuePrompt, takeQueued, carryOnNext, takeCarryOn, turnOpened, turnEnded } from '../hooks/flows/flows-io'
 import { patchFlow, reachStep, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, noTurns, beginTurn, openTurn, dropTurn, endTurn, changesOf } from '../hooks/flows/flows'
 
 const flow = (id: string, status: Flow['status'], more: Partial<Flow> = {}): Flow => ({ id, task: id, startedAt: 1, status, reached: ['Understand'], ops: 0, add: 0, del: 0, decisions: 0, commit: '', costAt: 0, ...more })
@@ -84,4 +86,15 @@ test('the turn lifecycle pairs each turn with its own flow', async () => {
   let many = noTurns()
   for (let i = 0; i < 25; i++) many = openTurn(many, `t${i}`, `f${i}`)
   expect([many.byTurn.length, many.byTurn[0]![0]]).toEqual([20, 't5'])
+})
+
+// The turn book lives at module level: a fresh registration must not inherit the last one's prompts, turns or carry-on
+test('a fresh registration starts with none of the last one\'s queued prompts, carry-on or open turns', async () => {
+  queuePrompt('typed over a turn that never started')
+  carryOnNext()
+  turnOpened('t-old', 'f-old')
+  register((() => Promise.resolve()) as never, {} as never)
+  expect(takeQueued('typed over a turn that never started')).toBe(false)
+  expect(takeCarryOn()).toBe(false)
+  expect(turnEnded('t-old').flow).toBeFalsy()
 })
