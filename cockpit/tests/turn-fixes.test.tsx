@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { deskPane, ok, openMore, posix } from './more'
+import { deskPane, ok, openMore, posix, repoGit } from './more'
 import { toOp, stepOf, activityOf, stepWords } from '../hooks/flows/tools'
 
 // A main turn's bookkeeping: which tools count as an edit, which flow a turn's end closes, a refused prompt, and the
@@ -42,10 +42,7 @@ async function stand($: any, on: any, o: Opt = {}) {
   on('model.complete', async () => ({ value: { isAnswered: false, reason: 'empty-reply' } }) as never)
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    if (cmd === 'git rev-parse --show-toplevel') return ok('/repo\n')
-    if (cmd.startsWith('git status')) return ok('## master\0')
-    if (cmd.startsWith('git ls-files')) return ok(log.tracked)
-    return ok('')
+    return repoGit(cmd, { status: '## master\0', tracked: log.tracked }) ?? ok('')
   })
   on('tool.call', async () => ({ result: 'ok' }))
   on('tool.check', async () => ({ decision: 'allow' }) as never)

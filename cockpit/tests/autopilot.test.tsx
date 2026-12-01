@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { openMore, ok, posix } from './more'
+import { openMore, ok, posix, repoGit } from './more'
 import { parseOptions } from '../hooks/judges/decisions'
 
 // The autopilot's two roles end to end, with the engine stood in: a file system in memory, judges whose replies the
@@ -20,10 +20,8 @@ function stand(on: any) {
   on('agent.register', async (_: unknown, e: any) => ({ value: { agent: `cockpit:${e.name}` } }))
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    if (cmd.startsWith('git rev-parse --show-toplevel')) return ok('/repo\n')
-    if (cmd.startsWith('git status')) return ok('## master\0')
     if (cmd.startsWith('git log --oneline')) return ok('abc1234 feat: the work so far\n')
-    return ok('')
+    return repoGit(cmd, { status: '## master\0' }) ?? ok('')
   })
   on('fs.read', async (_: unknown, e: any) => {
     const f = log.files[posix(e.path)]

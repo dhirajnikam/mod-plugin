@@ -4,7 +4,7 @@ import { loadAccounts, ghUse, gh } from './accounts'
 import { base, firstLine } from '../core/text'
 import type { $ } from '../core/core'
 import { look, set, setUi, toast, note, claim, release } from '../core/core'
-import { repoRoot, git, repoInfo, prefsKey, moveSaved, branchOf, rediscover, SKIP } from '../core/repos'
+import { repoRoot, git, gitRun, repoInfo, prefsKey, moveSaved, branchOf, rediscover, SKIP } from '../core/repos'
 import { TYPES, BASE_BRANCHES, parseCommit, baseFor, inferType, branchName, commitMsg } from './git-form'
 import { verifyState } from '../core/experts'
 import { INITIAL } from '../core/state'
@@ -135,7 +135,7 @@ export async function gitInit($: $, dir = '') {
   const s = await look($)
   const to = dir || s.ui.initDir || ''
   if (!to || !(s.initDirs ?? []).includes(to)) return toast($, 'Choose the folder to make a repository in first')
-  const r = await $.process.run(['git', 'init'], { cwd: to }).catch(e => ({ exitCode: 1, stdout: '', stderr: String(e) }))
+  const r = await (await gitRun($, to))(['git', 'init'], {})
   await toast($, r.exitCode === 0 ? `Initialised a git repository in ${to}` : `git init failed: ${firstLine(r)}`)
   if (r.exitCode === 0) await setUi($, { initDir: '' })
   await rereadGit($)
