@@ -40,8 +40,12 @@ Claude Code events ──▶ register.tsx (hooks) ──▶ a feature's folder (
 
 ## Events and where they are handled
 
-All hooks are registered from `register.tsx`; the `ui.render` hooks are in `chat/drawings.tsx` and `pane/full-pane.tsx`,
-which it calls, and the `/cockpit` command's work is in `commands.ts`.
+`register.tsx` registers the hooks in the order the engine runs them for one event. A feature that owns whole hooks
+exports a `hooks(on)`-style function that it calls at that place: `drawings` and `fullPane` (the `ui.render` hooks),
+`goal` (`flows/goal.ts`), `noVerdictHooks` (`core/no-verdict.ts`) and `ticketsConnect` (`tickets/tickets-io.ts`). The
+live-figure timers are `liveTimers` in `pane/live.ts`, and the `/cockpit` command's work is in `commands.ts`. Module
+state of a feature is reset at the top of `register()`. `acts.ts` stays a `switch`: the engine accepts `$` only as the
+argument of a call to a named function, so a lookup table cannot dispatch it.
 
 | Event | What Cockpit does |
 |---|---|

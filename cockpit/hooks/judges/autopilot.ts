@@ -100,6 +100,10 @@ export async function saveRun($: $, release = false) {
   const run: SavedRun = { ap: s.autopilot, spent: Math.max(0, s.cost - s.autopilot.costAt), session: s.sessionAt ?? 0, savedAt: release ? 0 : await $.clock.now(), free: freeRun(s, s.autopilot) }
   await $.fs.write(`${dir}/autopilot.json`, JSON.stringify(run)).catch(() => null)
 }
+// A running autopilot's lease, kept fresh by the timer and given up (release) when the session ends
+export async function keepLease($: $, release = false) {
+  if ((await look($)).autopilot?.status === 'running') await saveRun($, release)
+}
 // At a session's start in Full: a run that was still running when its session ended, with a limit left, goes on. One
 // another live session holds (its lease fresh), stopped, paused or finished, or one this session already has, stays.
 // ponytail: a lease by time, so a session opened within two minutes of the last one closing leaves the run; a lock file if that matters

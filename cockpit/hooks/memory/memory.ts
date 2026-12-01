@@ -1,5 +1,6 @@
 // The codebase memory: which source file imports which, the features (folders) they make up, and what a change
 // to one file reaches. Pure: memory-io.ts reads the files and keeps the result; every path is from the repository root.
+import type { Ph } from '../../types'
 
 const CODE = /\.(m?[jt]sx?|cjs|dart|py|css|scss|vue|svelte)$/i
 const SKIP = /(^|\/)(node_modules|dist|build|out|\.next|coverage|vendor|\.venv|venv|__pycache__)\//
@@ -203,6 +204,10 @@ const wordsOf = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase
 // file names or exports) and the ones worked on lately, the strongest first, each with its page and its files' paths.
 // Empty when nothing comes to mind. recent: paths of the files read or changed lately
 // ponytail: word overlap, not meaning; a feature named in other words is not recalled, the map in the prompt still is
+// What a prompt brings to mind, to go beside it so Claude checks those features first
+export function cueFor(m: Ph['memory'], ops: Ph['ops'], prompt: string) {
+  return Object.keys(m.files).length ? recall(m.files, m.features ?? [], m.facts ?? {}, prompt, ops.slice(-30).map(o => memoryKey(m.files, o.path)).filter(Boolean)) : ''
+}
 export function recall(files: Files, named: Named[], facts: Record<string, { exports: string[] }>, prompt: string, recent: string[] = [], n = 3) {
   const cue = new Set(wordsOf(prompt).filter(w => !STOP.has(w)))
   const fs = features(files, named)
