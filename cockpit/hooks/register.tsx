@@ -7,6 +7,7 @@ import { runCockpitCommand } from './commands'
 import { set, look, note, loadPrefs, applyOptions, openPane, paneShown, readTermBg } from './core/core'
 import { loadHistory, saveHistory } from './core/history'
 import { measure } from './core/session'
+import { resetRegistry } from './agents/registry'
 import { syncAgents, registerExperts, discoverAgentTypes, isHandoff, takeHandoff, isOwnStart, agentSpawned, agentToolCall, agentToolDone, agentTurnEnd } from './agents/agents'
 import { expertName } from './core/experts'
 import { drawings } from './chat/drawings'
@@ -42,6 +43,7 @@ async function sawRefusal($: Parameters<typeof note>[0], tool: string, r: { deny
 // its `next` here; the work around it lives with its feature (commands.ts, core/, flows/, agents/, judges/, git/, memory/)
 export const register: Register = (on, options) => {
   resetTurns()
+  resetRegistry()
   setJudgeModels(options.judgeModels)
   // Root of the session's working directory, for relative paths
   let root = ''
