@@ -28,15 +28,20 @@ export async function set($: $, patch: Patch) {
     // A token typed into the account box lives only while the box is shown (open, or no account saved yet, as the Git
     // tab draws it): once it is not, however it closed, the token is gone
     if (n.ui.ghToken && !n.ui.acctOpen && n.accounts.some(a => a.id === n.accountId)) n.ui = { ...n.ui, ghToken: '' }
-    if (PREFS.some(k => n[k] !== s[k])) saved = Object.fromEntries(PREFS.map(k => [k, n[k]]))
+    // Only what changed here: the rest may have been changed by another session since this one read them
+    const changed = PREFS.filter(k => n[k] !== s[k])
+    if (changed.length) saved = Object.fromEntries(changed.map(k => [k, n[k]]))
     return n
   })
   if (!saved) return
+  const stored = ((await storedPrefs($)) ?? {}) as Record<string, unknown>
+  // What the store holds is kept only where it is of its kind, as loadPrefs takes it: a hand-edited value is not written back
+  const kept = Object.fromEntries(PREFS.filter(k => stored[k] !== undefined && ok[k](stored[k])).map(k => [k, stored[k]]))
+  const prefs: Partial<Ph> = { ...kept, ...(saved as Partial<Ph>) }
   // Another session may have warned since this one read the settings: its warning stands over an older one here
-  const prefs: Partial<Ph> = saved
-  prefs.budgetWarned = standingWarning((await storedPrefs($))?.budgetWarned, prefs.budgetWarned)
+  prefs.budgetWarned = standingWarning(stored.budgetWarned, prefs.budgetWarned)
   // Bookkeeping in the background: a failed save must not fail the turn that changed the setting
-  await $.store.set('prefs', saved).catch(() => null)
+  await $.store.set('prefs', prefs).catch(() => null)
 }
 
 // What the pane has open, typed or folded: one field or several, the rest kept
