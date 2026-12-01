@@ -8,7 +8,7 @@ const scroll = { offset: 0, bodyRows: 60 }
 const pane = (tab: string) => ({ plugin: 'cockpit', surface: 'terminal', component: 'Pane', requestId: 'cockpit', props: { title: 'Cockpit', isFocused: true, bodyColumns: 80, placement: 'dock', scroll, view: {} } })
 const band = { plugin: 'cockpit', surface: 'terminal', component: 'AbovePrompt', requestId: 'band', props: { hasSurvey: false, isWorking: false, maxRows: 12, bodyColumns: 90, scroll, view: {} } }
 
-type Stubs = { votes?: number[]; score?: number; spawnFails?: boolean; noSteps?: boolean; clearFails?: boolean; tick?: boolean; numstat?: () => string; failTests?: boolean; failPlan?: boolean; cost?: () => number; hold?: Promise<void> }
+type Stubs = { votes?: number[]; score?: number; spawnFails?: boolean; noSteps?: boolean; clearFails?: boolean; tick?: boolean; numstat?: () => string; failTests?: boolean; failPlan?: boolean; cost?: () => number; hold?: Promise<void>; votesWait?: () => Promise<void> | undefined }
 function stand($: unknown, on: any, st: Stubs = {}) {
   const log = { toasts: [] as string[], spawned: [] as string[], prompts: [] as string[], registered: [] as string[], ran: [] as string[][], store: {} as Record<string, unknown>, stopped: [] as string[], submitted: [] as string[], notes: [] as string[], commands: [] as string[], compacted: 0, scored: 0, asked: 0, theme: 'dark' }
   let seat = 0
@@ -46,6 +46,8 @@ function stand($: unknown, on: any, st: Stubs = {}) {
     if (String(e.prompt).startsWith('Break this task')) return { value: { isAnswered: true, text: '[{"step": "Read the limiter code", "kind": "Explore"}, {"step": "Add the rate limit", "kind": "Implement"}, {"step": "Run the tests", "kind": "Verify"}]', usage: { inputTokens: 1, outputTokens: 1 } } }
     const isScore = String(e.prompt).startsWith('Rate how complex')
     if (isScore) log.scored++
+    // votesWait: the judges' votes wait for it, so a test can ask a newer question while they vote
+    else await st.votesWait?.()
     const text = isScore ? `{"score": ${st.score ?? 2}, "signals": ["small", "reversible"]}` : String(((st.votes ?? [1, 1, 1])[seat++ % (st.votes ?? [1]).length] ?? 0) + 1)
     return { value: { isAnswered: true, text, usage: { inputTokens: 1, outputTokens: 1 } } }
   })
@@ -155,7 +157,8 @@ test('in Auto the judges answer a next-step question by sending the winning repl
 
 // End to end: under a second when the machine is quiet, but it can pass the 5 s default when the machine is busy
 test('the judges leave settings, questions only you can answer, and late answers to you', { timeoutMs: 20_000 }, async ($, on) => {
-  const log = stand($, on, { votes: [0, 0, 0] })
+  let wait: Promise<void> | undefined
+  const log = stand($, on, { votes: [0, 0, 0], votesWait: () => wait })
   // A settings change is hard to undo: advice only
   await nextStep($, "Add permission allow rules for Cockpit's agents to your settings?", [{ label: 'Add the rules', message: 'Add them.' }, { label: 'Not now' }])
   await settle()
@@ -176,9 +179,15 @@ test('the judges leave settings, questions only you can answer, and late answers
   await settle()
   expect(log.scored).toBe(scored)
   expect(log.submitted).toEqual([])
-  // A newer question while the judges vote on an older one: only the newer answer is sent
-  void nextStep($, 'First step?', [{ label: 'Go', message: 'Go on with the first.' }, { label: 'Stop', message: 'Stop.' }])
-  void nextStep($, 'Second step?', [{ label: 'Go', message: 'Go on with the second.' }, { label: 'Stop', message: 'Stop.' }])
+  // A newer question while the judges vote on an older one: only the newer answer is sent. The votes wait until both
+  // are asked, so the first is still being voted on when the second comes
+  let vote = () => {}
+  wait = new Promise<void>(res => (vote = res))
+  await nextStep($, 'First step?', [{ label: 'Go', message: 'Go on with the first.' }, { label: 'Stop', message: 'Stop.' }])
+  await settle()
+  await nextStep($, 'Second step?', [{ label: 'Go', message: 'Go on with the second.' }, { label: 'Stop', message: 'Stop.' }])
+  await settle()
+  vote()
   await settle()
   expect(log.submitted).toEqual(['Go on with the second.'])
 })
