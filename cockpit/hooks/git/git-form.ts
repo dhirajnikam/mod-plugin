@@ -122,3 +122,15 @@ export const ciKey = (branch: string, number: number, run: number, passed: boole
 export function baseFor(saved: string, current: string, detected: string) {
   return saved && !(saved === current && !detected) ? saved : detected
 }
+
+// What follows a change, by who made it: 'turn' (the main loop's turn ended), 'agent' (a subagent finished) or
+// 'verify' (the Verify experts finished). changed: it changed files (a turn: or the repo shows it did; an agent: and
+// is no tester, ran in your tree). A turn starts Verify when asked to or when the commit waits for the tests; a
+// commit follows a turn or an agent's run unless it waits for the tests, and then the experts' pass
+export function afterChange(o: { by: 'turn' | 'agent' | 'verify'; changed?: boolean; passed?: boolean; commitMode: GitForm['commitMode']; autoWhen: GitForm['autoWhen']; autoVerify?: boolean }) {
+  const auto = o.commitMode !== 'manual'
+  const afterTests = o.autoWhen === 'tests'
+  if (o.by === 'verify') return { verify: false, commit: !!o.passed && auto && afterTests }
+  const changed = !!o.changed
+  return { verify: o.by === 'turn' && changed && (!!o.autoVerify || (auto && afterTests)), commit: changed && auto && !afterTests }
+}

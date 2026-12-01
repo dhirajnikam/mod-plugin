@@ -6,7 +6,7 @@ import { saveHistory, summary } from '../core/history'
 import { tellDone } from '../core/notify'
 import { cockpitDir } from '../core/repos'
 import { plural } from '../core/text'
-import { refreshRepo, decideCommit } from '../git/git'
+import { workChanged } from '../git/work-changed'
 import { importers, memoryKey } from '../memory/memory'
 import { updateMemory } from '../memory/memory-io'
 import { expertName, agentName, EXPERTS, similarRuns, recallOf, PIPELINES, parseReport, reportPart, verifyState, parseCases, AGENT_TYPES, TESTERS, shortType, passedOf } from '../core/experts'
@@ -276,11 +276,8 @@ async function advancePipeline($: $, agentId: string, answer: string, aborted: b
     // The first failing case of this run's testers (the latest Prover and Breaker), never an older run's
     const failing = vs.cases.find(c => c.st === 'fail')
     await tellDone($, `pipeline:${p.name}:${p.at}:${agentId}`, { kind: 'pipeline', label, passed: p.name === 'verify' ? vs.passed : true, ...(failing ? { failing: failing.n } : {}) })
-    if (p.name === 'verify' && after.git.commitMode !== 'manual' && after.git.autoWhen === 'tests' && vs.passed) {
-      // The testers may have written files since the turn's end read the repository
-      await refreshRepo($)
-      await decideCommit($)
-    }
+    // The testers may have written files since the turn's end read the repository
+    await workChanged($, { by: 'verify', passed: p.name === 'verify' && vs.passed })
     return
   }
   await set($, { pipeline: { ...p, index, reports, agentId: '' } })
@@ -411,13 +408,8 @@ export async function agentTurnEnd($: $, agentId: string, answer: string, aborte
   // Its work is in its worktree, not your tree: the testers and auto-commit, which work on your tree, wait for Bring back
   if (!isStep && !aborted && !inWorktree) await testAgent($, agentId, true)
   // Its work is committed as a turn's is (after the testers instead, where commits wait for them)
-  const s = await look($)
-  const a = s.agents.find(x => x.id === agentId)
-  if (!isStep && !aborted && !inWorktree && a && changedFiles(a) && !TESTERS.includes(a.type) && s.git.commitMode !== 'manual' && s.git.autoWhen !== 'tests') {
-    await refreshRepo($)
-    await decideCommit($)
-  }
-  await saveHistory($)
+  const a = (await look($)).agents.find(x => x.id === agentId)
+  await workChanged($, { by: 'agent', changed: !isStep && !aborted && !inWorktree && !!a && changedFiles(a) && !TESTERS.includes(a.type) })
 }
 
 // Agent types the model can dispatch: the built-ins, the project's and your own agents/*.md, each installed plugin's as <plugin>:<name>, and any type seen starting
