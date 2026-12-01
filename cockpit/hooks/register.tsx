@@ -7,8 +7,8 @@ import { runCockpitCommand } from './commands'
 import { set, look, note, loadPrefs, applyOptions, openPane, readTermBg } from './core/core'
 import { loadHistory, saveHistory } from './core/history'
 import { measure } from './core/session'
-import { resetRegistry } from './agents/registry'
-import { registerExperts, discoverAgentTypes, isHandoff, takeHandoff, isOwnStart, agentSpawned, agentToolCall, agentToolDone, agentTurnEnd } from './agents/agents'
+import { resetRegistry, isHandoff, takeHandoff } from './agents/registry'
+import { registerExperts, discoverAgentTypes, isOwnSpawn, agentSpawned, agentToolCall, agentToolDone, agentTurnEnd } from './agents/agents'
 import { expertName } from './core/experts'
 import { resetNoVerdict, sawRefusal, noVerdictHooks } from './core/no-verdict'
 import { liveTimers } from './live'
@@ -199,7 +199,7 @@ export const register: Register = (on, options) => {
   // dialog instead. A rule or mode that allows it, or one that denies it, stands; every other Agent call is untouched
   on('tool.check', { tool: 'Agent' }, async ($, e, next) => {
     const v = await next(e)
-    if (v.decision !== 'ask' || !isOwnStart(e.input)) return v
+    if (v.decision !== 'ask' || !isOwnSpawn(e.input)) return v
     const i = (e.input ?? {}) as Record<string, unknown>
     return { decision: 'ask', reason: `Cockpit pane: you asked it to start the ${expertName(String(i.subagent_type ?? 'general-purpose'))} agent` }
   }).catch(($, e, next) => next(e))

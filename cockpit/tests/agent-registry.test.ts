@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { resetRegistry, twinRegistered, plainType, ownStarted, twinStarted, waitFor, spawned, planSeen, startBegun, isOwnStart, handoffSent, isHandoff, takeHandoff, pipelineStarting, pipelineStarted, testedAgent, takeIsolation } from '../hooks/agents/registry'
+import { resetRegistry, twinRegistered, plainType, ownStarted, twinStarted, waitFor, spawned, planSeen, startBegun, isOwnStart, handoffSent, isHandoff, takeHandoff, pipelineStarting, testedAgent, planTaken, takeIsolation } from '../hooks/agents/registry'
 
 const wt = (n: string) => ({ path: '', branch: '', base: 'h', claude: true, before: [n] })
 
@@ -62,11 +62,14 @@ test('a task list that comes before the row is held, grows with each change, and
   const item = (t: string) => ({ t }) as never
   planSeen('a1', p => [...p, item('1')])
   planSeen('a1', p => [...p, item('2')])
-  expect(spawned({ id: 'a1', type: 'x' }, true)).toEqual({ plan: [item('1'), item('2')] })
-  expect(spawned({ id: 'a1', type: 'x' }, false)).toEqual({})
+  // The spawn match leaves the early list to the row's own update, so a change that comes between the two is not left held
+  expect(spawned({ id: 'a1', type: 'x' }, true)).toEqual({})
+  planSeen('a1', p => [...p, item('3')])
+  expect(planTaken('a1')).toEqual({ plan: [item('1'), item('2'), item('3')] })
+  expect(planTaken('a1')).toEqual({})
   for (let i = 0; i < 41; i++) planSeen(`e${i}`, p => [...p, item('x')])
-  expect(spawned({ id: 'e0', type: 'x' }, true)).toEqual({})
-  expect(spawned({ id: 'e40', type: 'x' }, true)).toEqual({ plan: [item('x')] })
+  expect(planTaken('e0')).toEqual({})
+  expect(planTaken('e40')).toEqual({ plan: [item('x')] })
 })
 
 test('own starts, hand-offs and the pipeline lock are held until reset', () => {
@@ -80,12 +83,13 @@ test('own starts, hand-offs and the pipeline lock are held until reset', () => {
   expect(isHandoff('go')).toBe(true)
   expect(takeHandoff('go')).toBe(true)
   expect(isHandoff('go')).toBe(false)
-  expect(pipelineStarting()).toBe(true)
-  expect(pipelineStarting()).toBe(false)
+  const done = pipelineStarting()
+  expect(typeof done).toBe('function')
+  expect(pipelineStarting()).toBeNull()
+  done!()
+  expect(typeof pipelineStarting()).toBe('function')
   resetRegistry()
-  expect(pipelineStarting()).toBe(true)
-  pipelineStarted()
-  expect(pipelineStarting()).toBe(true)
+  expect(typeof pipelineStarting()).toBe('function')
 })
 
 test("a pipeline's tester is tagged with the agent it tests; a row keeps its own tag", () => {

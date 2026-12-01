@@ -5,7 +5,7 @@ import { repoRun, repoRoot } from '../core/repos'
 import { firstLine, plural, slashed } from '../core/text'
 import { refreshRepo } from '../git/git'
 import { snapshot } from '../git/turns'
-import { twinRegistered, twinFor, takeIsolation, nextWorktreeId, ownStarted, twinStarted, waitFor } from './registry'
+import { plainType, twinRegistered, twinFor, takeIsolation, nextWorktreeId, ownStarted, twinStarted, waitFor } from './registry'
 import { WORKTREE_COMMANDS, worktreeFor, worktreeRef, fillArgs, parseStat, C_LOCALE, applyRefusal, pickIsolated } from './worktrees'
 
 // An agent's own worktree, made before it starts: from HEAD, under the git folder, on a branch of its own. Why not,
@@ -127,8 +127,12 @@ async function findIsolated($: $, agentId: string) {
 // each type Cockpit defines (its experts, the agents you made, a general-purpose one) it registers a twin that runs
 // isolated, and a ticked start of that type starts the twin. Claude Code then makes the worktree; Cockpit finds it
 // A twin's definition: the agent's own, renamed and isolated
-export function twinSpec<S extends { name: string; description: string }>(spec: S) {
+function twinSpec<S extends { name: string; description: string }>(spec: S) {
   return { ...spec, name: `${spec.name}-in-worktree`, description: `${spec.description} (in a worktree of its own)`, isolation: 'worktree' as const }
+}
+// What a start registers again for its type: the type's definition, or its twin's
+export function agentSpec<S extends { name: string; description: string }>(type: string, spec: S) {
+  return plainType(type) === type ? spec : twinSpec(spec)
 }
 export async function registerIsolated($: $, type: string, spec: { name: string; description: string; prompt: string; model?: string; tools?: readonly string[] }) {
   const r = await $.agent.register(twinSpec(spec)).catch(() => null)
@@ -137,6 +141,10 @@ export async function registerIsolated($: $, type: string, spec: { name: string;
 
 // How an agent's start gets its worktree: one Cockpit made (own), Claude Code's through the type's twin, or none
 type Plan = { own: { path: string; branch: string; base: string } } | { twin: string; base: string; before: string[]; release: () => void } | null
+// What a start does with its plan: the twin to start in its type's place, the folder to start in, and the turn to give back
+export function startOf(wt: Plan) {
+  return { twin: wt && 'twin' in wt ? wt.twin : undefined, cwd: wt && 'own' in wt ? wt.own.path : undefined, release: wt && 'twin' in wt ? wt.release : () => {} }
+}
 // Twin starts take turns (the registry): each one's before-list is taken, it starts, and its worktree is looked for, before
 // the next. The caller gives the turn back with the plan's release()
 // With "In its own worktree" ticked, the worktree an agent starts in: made from HEAD on a branch of its own; none (and
