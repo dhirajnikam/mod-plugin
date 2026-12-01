@@ -31,11 +31,10 @@ function liveWords(s: Ph) {
   const running = s.agents.filter(a => a.status === 'running').length
   const ap = s.autopilot
   const live = ap?.status === 'running'
-  const building = live && !(ap.role === 'product' && ap.phase === 'scout')
   return [
     running ? `⧉ ${plural(running, 'agent')}` : '',
     // Only work under way or waiting on you is named here; running, with its milestones and its spend against a budget
-    ap && (live || ap.status === 'paused') ? `${autopilotWords(ap)}${building && ap.total ? ` · ${ap.done}/${ap.total}` : ''}${live && ap.budget ? ` · $${(s.cost - ap.costAt).toFixed(2)}/$${ap.budget}` : ''}` : '',
+    ap && (live || ap.status === 'paused') ? `${autopilotWords(ap)}${live && ap.total ? ` · ${ap.done}/${ap.total}` : ''}${live && ap.budget ? ` · $${(s.cost - ap.costAt).toFixed(2)}/$${ap.budget}` : ''}` : '',
   ].filter(Boolean)
 }
 

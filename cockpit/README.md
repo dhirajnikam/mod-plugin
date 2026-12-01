@@ -20,7 +20,7 @@ Requires Claude Code 2.1.275 or later. At the prompt of a Claude Code session:
 - [**Agents**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/agents.md): pipelines, six experts, agents made from a description, trackers, connections, memory
 - [**Git**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/git.md): commits written from the diff, commit modes, a git graph, accounts
 - [**Rules**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/rules.md): hooks, permission rules and instructions, for the repository or for you
-- [**Autopilot**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/autopilot.md): work on a goal until the judges agree it is done, or lead the product goal after goal
+- [**Autopilot**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/autopilot.md): work on a goal until the judges agree it is done
 - [**Judges**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/judges.md) and [**flows**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/flows.md): who answers Claude's questions, and how progress is counted
 
 Before you turn it on, read [Privacy and cost](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/privacy.md): what Cockpit keeps, spends and turns on by default.

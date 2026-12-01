@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Removed
+- The product owner role (`/cockpit product`, its scout phase, goals set aside and the Agents tab's role switch): the autopilot is now the task alone.
+- Full mode's resume across sessions (the lease and `.cockpit/autopilot.json`): a Full run now ends with its session.
+
 ## [0.16.2] - 2026-12-01
 
 ### Fixed

@@ -134,11 +134,6 @@ export function personAnswered($: $, ids: string[], answers: Record<string, stri
   }))
 }
 
-// A split the most votes settled (the product owner's way, and Full's): the decision is made, and says so
-export function decideSplit($: $, id: string, result: string) {
-  return set($, st => ({ decisions: st.decisions.map(x => (x.id === id ? { ...x, status: 'decided', result } : x)) }))
-}
-
 export async function personSpoke($: $, at: number) {
   await set($, { personAt: at, judgedRun: 0 })
 }
@@ -181,27 +176,6 @@ export async function judgeNext($: $, input: Record<string, unknown>) {
   await set($, st => ({ judgedRun: st.judgedRun + 1 }))
   await note($, `⚖ Judges chose "${choice.label}" · ${d?.result ?? ''}`)
   await $.prompt.submit({ text: choice.message || choice.label || '' })
-}
-
-// "PRODUCT: OPTION <goal> :: <why>" lines from the product owner's answer
-// The line may come quoted, bulleted, numbered, bold or as code ("> ", "- ", "1. ", "**…**", "`…`") and end in \r; the goal ends at the first " :: ", so
-// a goal may hold "a::b"; a line with no goal before its reason is no option
-export function parseOptions(text: string) {
-  const seen = new Set<string>()
-  return text
-    .split(/\r?\n|[\u2028\u2029]/)
-    .map(l => l.replace(/[`*]/g, '').replace(/^(?:[\s>#-]|\d+[.)])*/, '').match(/^PRODUCT:\s*OPTION\s+(.*)$/i)?.[1] ?? '')
-    .map(rest => {
-      // One whitespace before "::", not a run of them: a run would make the search quadratic on a line of spaces
-      const m = /(?:^|\s)::(?:\s|$)/.exec(rest)
-      return { label: (m ? rest.slice(0, m.index) : rest).trim(), description: m ? rest.slice(m.index + m[0].length).trim() : '' }
-    })
-    // The rules' own template line ("<the goal>") echoed back is no goal
-    .filter(o => o.label && !o.label.startsWith('::') && !/^<[^>]*>$/.test(o.label))
-    .map(o => ({ label: o.label.replace(/\s+/g, ' ').slice(0, 200), description: o.description.slice(0, 300) }))
-    // The same goal twice is one option, so the judges never split their votes over a repeat
-    .filter(o => !seen.has(o.label.toLowerCase()) && !!seen.add(o.label.toLowerCase()))
-    .slice(0, 4)
 }
 
 // The reasons the judges who voted for an option gave, one per line, each once

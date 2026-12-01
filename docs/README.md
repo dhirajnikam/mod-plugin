@@ -14,7 +14,7 @@
   tickets, the ones you are working on, and what each asks for and touches
 - [Flows and progress](flows.md): where a flow's steps come from and how progress is counted
 - [Decisions by judges](judges.md): how the judges vote, and what always comes to you
-- [Autopilot](autopilot.md): a task worked on cycle after cycle until it is done, and a product owner that picks each next goal
+- [Autopilot](autopilot.md): a task worked on cycle after cycle until it is done
 - [Privacy and cost](privacy.md): what Cockpit keeps, spends and turns on by default
 - [Codebase guide](CODEBASE.md): a map of this repository for someone new to it
 - [Architecture](architecture.md): for contributors: the events Cockpit hooks, its state, and where each tab lives
