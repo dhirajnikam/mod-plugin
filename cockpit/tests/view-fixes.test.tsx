@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { svgColors } from '../hooks/ui/shared'
-import { openMore, ok, posix } from './more'
+import { openMore, ok, posix, repoGit } from './more'
 import { AUTO } from '../hooks/core/theme'
 import { passedOf } from '../hooks/core/experts'
 import { MODES } from '../hooks/core/modes'
@@ -33,8 +33,8 @@ function stand(on: any) {
   on('session.usage', async () => ({ value: { startedAt: 0, context: { window: 200000, tokens: usage.percent * 2000, percent: usage.percent, breakdown: { categories: [{ name: 'Messages', tokens: usage.percent * 2000 }], totalTokens: usage.percent * 2000 } }, rateLimits: [], cost: { usd: 0 } } }))
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    if (cmd.startsWith('git rev-parse --show-toplevel')) return ok('/repo\n')
-    if (cmd.startsWith('git status')) return ok('## feat/x\0')
+    const g = repoGit(cmd, { status: '## feat/x\0' })
+    if (g) return g
     if (cmd.startsWith('git branch')) return ok('main\nfeat/x\n')
     if (cmd.startsWith('gh pr view')) return ok('{"number":7,"title":"Add x","url":"https://github.com/o/r/pull/7","state":"OPEN","isDraft":false,"reviewDecision":"REVIEW_REQUIRED"}')
     // gh exits 1 when a check failed, printing the JSON all the same

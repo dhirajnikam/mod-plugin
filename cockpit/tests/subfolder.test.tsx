@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { ok } from './more'
+import { ok, repoGit } from './more'
 
 // A session working in a subfolder of its repository, with auto-commit and push on: the setup that failed with
 // "git add failed: could not open directory 'cockpit/cockpit/'" and never auto-committed a turn's shell edits
@@ -31,9 +31,9 @@ test('from a subfolder, a turn that changed files by any means is committed and 
     const argv = Object.values(e as object).find(Array.isArray) as string[]
     const cmd = argv.join(' ')
     ran.push({ cmd, cwd: String(e.cwd ?? e.init?.cwd ?? '') })
-    if (cmd === 'git rev-parse --show-toplevel') return ok('/repo\n')
     // A shell edit during the turn: the repository shows the change once the turn has run
-    if (cmd.startsWith('git status')) return ok(edited ? '## master\0 M cockpit/a.ts\0' : '## master\0')
+    const g = repoGit(cmd, { status: edited ? '## master\0 M cockpit/a.ts\0' : '## master\0' })
+    if (g) return g
     if (cmd.startsWith('git rev-parse --short')) return ok('abc1234\n')
     return ok('')
   })

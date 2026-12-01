@@ -1,22 +1,6 @@
 import { expect, test } from 'claude-code/testing'
-import { openMore, deskPane as pane } from './more'
+import { openMore, deskPane as pane, fakeGit } from './more'
 import { snapshot, AUTHOR, turnRef, undoPlan, undoTurn } from '../hooks/git/turns'
-
-// A git that answers the plan's commands, recording each with the env it ran in
-function fakeGit(hasHead: boolean, fail = '') {
-  const ran: { argv: string; env: Record<string, string> }[] = []
-  const run = async (argv: string[], env: Record<string, string>) => {
-    const cmd = argv.join(' ')
-    ran.push({ argv: cmd, env })
-    if (fail && cmd.startsWith(fail)) return { exitCode: 128, stdout: '', stderr: 'fatal: broken\nmore' }
-    if (cmd === 'git rev-parse --git-path cockpit-index') return { exitCode: 0, stdout: '.git/cockpit-index\n' }
-    if (cmd === 'git rev-parse --verify -q HEAD') return hasHead ? { exitCode: 0, stdout: 'aaa111\n' } : { exitCode: 1, stdout: '' }
-    if (cmd === 'git write-tree') return { exitCode: 0, stdout: 'tree222\n' }
-    if (cmd.startsWith('git commit-tree')) return { exitCode: 0, stdout: 'commit333\n' }
-    return { exitCode: 0, stdout: '' }
-  }
-  return { ran, run }
-}
 
 test('a snapshot is built on a temporary index and stored under its ref, never touching the real index, tree or branches', async () => {
   const g = fakeGit(true)

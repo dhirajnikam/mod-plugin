@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { openMore, ok, posix } from './more'
+import { openMore, ok, posix, repoGit } from './more'
 import { parseImports, resolveImport, impactOf, features, memoryText, parseFeatures, factsOf, filesSig, memoryKey, isTestFeature, adoptFiles, featureSlugs, memoryMarkdown, recall } from '../hooks/memory/memory'
 import { featureLayers, featureMapSvg, featureMapText } from '../hooks/memory/memory-map'
 
@@ -180,10 +180,7 @@ test('each session maps the codebase into .cockpit, shows an edit\'s impact, tel
   let listed = 'src/a.ts\0src/b.ts\0lib/c.ts\0'
   on('process.run', async (_: unknown, e: any) => {
     const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
-    if (cmd === 'git rev-parse --show-toplevel') return ok('/repo\n')
-    if (cmd.startsWith('git status')) return ok('## master\0')
-    if (cmd.startsWith('git ls-files')) return ok(listed)
-    return ok('')
+    return repoGit(cmd, { status: '## master\0', tracked: listed }) ?? ok('')
   })
   on('prompt.compose', async () => ({ sections: [{ id: 'intro', text: 'You are Claude.', scope: 'shared' }] }) as never)
   on('tool.call', async () => ({ result: 'ok' }))

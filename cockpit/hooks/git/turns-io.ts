@@ -1,16 +1,8 @@
 import type { $ } from '../core/core'
 import { set, toast } from '../core/core'
-import { repoRoot } from '../core/repos'
+import { gitRun } from '../core/repos'
 import { refreshRepo } from './git'
-import type { Run } from './turns'
 import { turnRef, snapshot, undoTurn, pruneTurns } from './turns'
-
-// Runs a git command in the repository's top folder, or in `cwd` (an agent's worktree)
-export async function turnRun($: $, cwd?: string): Promise<Run> {
-  cwd ??= (await repoRoot($)) || '.'
-  // ponytail: 30 s a command; a git that hangs (a lock, a huge add) fails the snapshot instead of holding every turn
-  return (argv, env, stdin) => $.process.run(argv, { cwd, env, timeoutMs: 30_000, ...(stdin !== undefined ? { stdin } : {}) })
-}
 
 // One snapshot or undo at a time: they share the one temporary index
 let snapping: Promise<unknown> = Promise.resolve()
@@ -25,7 +17,7 @@ export async function snapTurn($: $, flowId: string | undefined, which: 'before'
 }
 async function snapTurnNow($: $, flowId: string | undefined, which: 'before' | 'after') {
   if (!flowId) return
-  const run = await turnRun($)
+  const run = await gitRun($)
   const ref = turnRef(flowId, which)
   if (which === 'before' && (await run(['git', 'rev-parse', '--verify', '-q', ref], {})).exitCode === 0) return
   // Outside a repository the plan's first git command fails, and no snapshot is made
@@ -39,7 +31,7 @@ async function snapTurnNow($: $, flowId: string | undefined, which: 'before' | '
 // since it ended; the tree as it was just before is kept under its undone ref
 export async function undoFlow($: $, flowId: string) {
   await set($, st => ({ ui: { ...st.ui, undoAsk: '' } }))
-  const run = await turnRun($)
+  const run = await gitRun($)
   // In the snapshots' queue: the undo's own snapshot shares their temporary index
   const mine = snapping.then(() => undoTurn(turnRef(flowId, 'before'), turnRef(flowId, 'after'), turnRef(flowId, 'undone'), run))
   snapping = mine.catch(() => null)

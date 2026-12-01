@@ -70,9 +70,22 @@ export async function repoRoot($: $) {
   await set($, st => ({ repoDir: dir, repos: found.repos.map(d => st.repos.find(r => r.dir === d) ?? { dir: d, name: name(d), branch: '', changed: 0 }) }))
   return dir
 }
+// The one seam git is run through: an argv (starting with 'git'), the env it adds, and any stdin, answered as the engine's
+// process answers. Production runs it with gitRun(); the tests answer it with a fake
+export type Run = (argv: string[], env: Record<string, string>, stdin?: string) => Promise<{ exitCode: number; stdout: string; stderr?: string }>
+
+// Runs git in the repository's top folder, or in `cwd` (an agent's worktree). It never throws: a git that cannot start
+// or outlives the timeout answers as a failed command, exit 1
+// ponytail: 30 s a command, so a git that hangs (a lock, a huge add) fails a snapshot instead of holding every turn
+export async function gitRun($: $, cwd?: string, timeoutMs = 30_000): Promise<Run> {
+  cwd ??= await repoRoot($)
+  return (argv, env, stdin) => $.process.run(argv, { ...(cwd ? { cwd } : {}), env, timeoutMs, ...(stdin !== undefined ? { stdin } : {}) }).catch(e => ({ exitCode: 1, stdout: '', stderr: String(e) }))
+}
+// One git command in the repository
 export async function git($: $, args: string[]) {
-  const cwd = await repoRoot($)
-  return $.process.run(['git', ...args], cwd ? { cwd } : {}).catch(e => ({ exitCode: 1, stdout: '', stderr: String(e) }))
+  // ponytail: 10 min, so a push or pull over a slow link is not cut off
+  const r = await (await gitRun($, undefined, 600_000))(['git', ...args], {})
+  return { ...r, stderr: r.stderr ?? '' }
 }
 export async function prefsKey($: $) {
   return `git:${await repoRoot($)}`
