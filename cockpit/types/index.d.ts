@@ -134,18 +134,8 @@ export type Autopilot = {
   // Milestones ticked and in all, read from .cockpit/roadmap.md after each cycle
   done: number
   total: number
-  // Task: works on one goal until it is achieved. Product owner: picks each next goal from where the product and its
-  // field are going, by the judges' vote, and has Task build it, round after round (absent: task)
-  role?: 'task' | 'product'
   // When the current goal started: its cycles' memory and the judges' evidence count from here (absent: at)
   goalAt?: number
-  // Product owner: the vision it leads toward, its round, and whether it is scouting the next goal or building one
-  vision?: string
-  round?: number
-  phase?: 'scout' | 'build'
-  // Goals the product owner has had built, oldest first, and goals set aside in a row (three pause it)
-  shipped?: string[]
-  asides?: number
   // Cycles in a row with no milestone ticked; past two the prompt asks for another approach, at four it pauses
   stuck?: number
   // What the judges said was missing at the last done-check, carried into the next cycle; and DONE claims in a row
@@ -260,11 +250,7 @@ export type Ph = {
   flows: Flow[]
   // Earlier sessions' flows and agent runs, read from the repository's .cockpit/history.json
   past: Flow[]
-  // What earlier sessions spent, from history.json; and when this one started (session.usage), to record its own
-  pastSessions?: SessionSpend[]
-  // A daily budget in dollars (absent: none), and the last day and level it warned at, so each warns once a day
-  dailyBudget?: number
-  budgetWarned?: { day: string; level: 'near' | 'over'; budget?: number }
+  // When this session started (session.usage)
   sessionAt?: number
   pastAgents: Agent[]
   // Runs you cleared from the list (the engine still lists them, so a sync must not bring them back), and when: a team
@@ -300,8 +286,6 @@ export type Ph = {
   testAgents: boolean
   // Choose each expert's model and effort from the task (hooks/pick.ts); off: the agent's own defaults
   chooseModel: boolean
-  // Tell me when work is done: a notice for each finish while the pane is not watched (absent: on)
-  notifyDone?: boolean
   agents: Agent[]
   pipeline: Pipeline | null
   // What Cockpit is starting right now, for its agent.spawn hook to name the record by
@@ -346,8 +330,6 @@ export type Ph = {
     wtAsk?: string
     // The earlier flow whose Undo this turn is waiting for Undo? / Keep
     undoAsk?: string
-    // What is typed into the daily budget field
-    budgetText?: string
     guideText?: string
     // The commit opened in the graph, and what git show said of it
     openCommit: string
@@ -371,9 +353,8 @@ export type Ph = {
     // The run (an agent id) or team agent (type:<type>) being run again with your instructions, and those instructions
     rerunFor: string
     rerunText: string
-    // The autopilot form: open, its role (task or product owner), and its goal, budget and hours as typed
+    // The autopilot form: open, and its goal, budget and hours as typed
     apOpen?: boolean
-    apRole?: 'task' | 'product'
     apGoal?: string
     apBudget?: string
     apHours?: string
@@ -435,4 +416,3 @@ export interface PrStatus {
 
 // A session's spend as Claude Code reports it: its start and last saved time, its dollars (as /cost totals them), its
 // context tokens at its last turn (no running token total is reported) and its turns
-export type SessionSpend = { id: string; startedAt: number; endedAt: number; usd: number; tokens: number; turns: number }

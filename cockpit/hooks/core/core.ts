@@ -2,7 +2,6 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Ph, ThemeId } from '../../types'
-import { isWarned, standingWarning } from './spend'
 import { INITIAL, PANE } from './state'
 import { THEME_IDS } from './theme'
 import { MODES, modeOf } from './modes'
@@ -20,7 +19,7 @@ export function look($: $) {
 type Patch = Partial<Ph> | ((s: Ph) => Partial<Ph>)
 
 // The choices that outlast a session, a reload and a change of the state's shape: kept in the store, read at session start
-const PREFS = ['focus', 'theme', 'mode', 'autoVerify', 'testAgents', 'notifyDone', 'dailyBudget', 'budgetWarned', 'chooseModel'] as const
+const PREFS = ['focus', 'theme', 'mode', 'autoVerify', 'testAgents', 'chooseModel'] as const
 export async function set($: $, patch: Patch) {
   let saved: Record<string, unknown> | null = null
   await update($, S, s => {
@@ -38,8 +37,6 @@ export async function set($: $, patch: Patch) {
   // What the store holds is kept only where it is of its kind, as loadPrefs takes it: a hand-edited value is not written back
   const kept = Object.fromEntries(PREFS.filter(k => stored[k] !== undefined && ok[k](stored[k])).map(k => [k, stored[k]]))
   const prefs: Partial<Ph> = { ...kept, ...(saved as Partial<Ph>) }
-  // Another session may have warned since this one read the settings: its warning stands over an older one here
-  prefs.budgetWarned = standingWarning(stored.budgetWarned, prefs.budgetWarned)
   // Bookkeeping in the background: a failed save must not fail the turn that changed the setting
   await $.store.set('prefs', prefs).catch(() => null)
 }
@@ -58,12 +55,9 @@ export async function storedPrefs($: $) {
 const ok: Record<(typeof PREFS)[number], (v: unknown) => boolean> = {
   theme: v => THEME_IDS.includes(v as ThemeId),
   mode: v => MODES.some(m => m.id === v),
-  dailyBudget: v => typeof v === 'number' && Number.isFinite(v) && v > 0,
-  budgetWarned: isWarned,
   focus: v => typeof v === 'boolean',
   autoVerify: v => typeof v === 'boolean',
   testAgents: v => typeof v === 'boolean',
-  notifyDone: v => typeof v === 'boolean',
   chooseModel: v => typeof v === 'boolean',
 }
 
@@ -77,7 +71,7 @@ export async function loadPrefs($: $) {
 // The choices the install screen and /config set (plugin.json's userConfig). Each applies when it differs from the one
 // applied last, so a later /cockpit theme or mode stands until /config changes that same field. An upgrade (settings
 // saved, no options applied yet) keeps its settings; a first run takes them all and says where to change them
-const OPTIONS = ['theme', 'mode', 'testAgents', 'autoVerify', 'notifyDone', 'dailyBudget'] as const
+const OPTIONS = ['theme', 'mode', 'testAgents', 'autoVerify'] as const
 export async function applyOptions($: $, options: Readonly<Record<string, unknown>>) {
   const last = (await $.store.get('appliedOptions').catch(() => undefined)) as Record<string, unknown> | undefined
   const given = Object.fromEntries(OPTIONS.filter(k => k in options).map(k => [k, options[k]]))
@@ -86,9 +80,7 @@ export async function applyOptions($: $, options: Readonly<Record<string, unknow
   const patch: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(given)) {
     if (last && last[k] === v) continue
-    // A budget of 0 is none
-    if (k === 'dailyBudget' && v === 0) patch[k] = undefined
-    else if (ok[k as (typeof OPTIONS)[number]](v)) patch[k] = v
+    if (ok[k as (typeof OPTIONS)[number]](v)) patch[k] = v
   }
   if (Object.keys(patch).length) await set($, patch as Partial<Ph>)
   await $.store.set('appliedOptions', given).catch(() => null)

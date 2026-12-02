@@ -85,11 +85,9 @@ export function stepNo(p: { steps: { st: string }[]; done: number; total: number
   const at = p.steps.findIndex(x => x.st === 'active')
   return { n: (at >= 0 ? at : Math.min(p.done, p.steps.length - 1)) + 1, of: p.steps.length }
 }
-// The autopilot in a few words, the same in the Overview's heading and the band: who (the product owner by its round),
-// then where it is: scouting, the cycle it is on, or how it ended
+// The autopilot in a few words, the same in the Overview's heading and the band: the cycle it is on, or how it ended
 export function autopilotWords(ap: Autopilot) {
-  const po = ap.role === 'product'
-  return `${po ? `◈ Product owner · round ${ap.round ?? 1}` : '⟳ Autopilot'} · ${ap.status !== 'running' ? ap.status : po && ap.phase === 'scout' ? 'scouting' : `cycle ${ap.cycle}`}`
+  return `⟳ Autopilot · ${ap.status !== 'running' ? ap.status : `cycle ${ap.cycle}`}`
 }
 // Claude's task list after one of its plan tools: TodoWrite sends the whole list; TaskCreate adds one (its id is in the
 // result), TaskUpdate changes or deletes one by id. An update to a task of an earlier prompt's plan carries that plan over

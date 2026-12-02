@@ -1,6 +1,6 @@
 # Rules tab
 
-The Rules tab shows the hooks, permission rules and instructions Claude Code follows, for **this repository** (`.claude/settings.json` and `CLAUDE.md`) or **you, everywhere** (`~/.claude/settings.json` and `~/.claude/CLAUDE.md`). Hooks with their event, matcher and command; permission rules as allow, ask or deny; instructions as the bullet lines of `CLAUDE.md`. Each row has ✎ to edit it in place and ✕ to delete it (after you confirm), each section **+ Add**. Every change reads the file again first and writes it back with the rest of it kept (a row that moved meanwhile is left alone); a settings file that is not valid JSON is shown read-only with the error, never overwritten. Hooks run shell commands: read one before you add it.
+The Rules tab shows the hooks, permission rules and instructions Claude Code follows, for **this repository** (`.claude/settings.json` and `CLAUDE.md`) or **you, everywhere** (`~/.claude/settings.json` and `~/.claude/CLAUDE.md`). Hooks with their event, matcher and command; permission rules as allow, ask or deny; instructions as the bullet lines of `CLAUDE.md`. Each row has ✎ to edit it in place and ✕ to delete it (after you confirm), each section **+ Add**. Every change reads the file again first and writes it back with the rest of it kept (a row that moved meanwhile is left alone). Every write reads the file once more just before it: if it changed since it was read, a JSON file (`settings.json`, `.mcp.json`) gets your one change applied again to the fresh content, and `CLAUDE.md` is left as it is with a toast, so another writer's edit is never lost; a settings file that is not valid JSON is shown read-only with the error, never overwritten. Hooks run shell commands: read one before you add it.
 
 > **What you see first.** The tab opens on one plain sentence ("3 CLAUDE.md files · 2 hooks · 5 skills load before you type, ≈4k tokens"), the scope switch and which files load. Read again, the skill and MCP costs, hooks, permission rules, MCP servers, skills and instructions are behind one **› More** fold (`fold-more-rules`), folded by default.
 
@@ -55,7 +55,7 @@ description sits in every session's context so Claude can pick it) or it runs **
 - The `SKILL.md` is read again before each switch; one whose frontmatter cannot be read (no `---` at its top, never
   closed, or a line that is not a `key: value`, an indented line under one, a comment or blank) is shown read only with
   why, never written. Every copy of the key is changed together, and each line keeps its own line ending.
-- Only a `SKILL.md` the tab listed is written. It is read once more just before the write: if you edited it while the
+- Only a `SKILL.md` the tab listed is written. It is read once more just before the write (as every Rules write is): if you edited it while the
   switch was worked out, nothing is written, the tab says so and shows your edit.
 - Skills a plugin brings are not listed here; the Agents tab shows the agents plugins add.
 

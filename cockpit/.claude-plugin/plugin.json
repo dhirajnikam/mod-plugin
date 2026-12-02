@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.16.2",
+  "version": "0.17.0",
   "description": "Cockpit: progress by flow, an autopilot that works until the judges agree it is done, agents with trackers, memory and testers, codebase memory with a feature map, a Rules tab for hooks and permissions, a Tickets tab for Jira and Notion, and a git graph, around the prompt and in a side pane",
   "types": "./types/index.d.ts",
   "author": {
@@ -75,18 +75,6 @@
       "title": "Verify every turn",
       "description": "Run the Verify experts after each turn that changes files (spends tokens).",
       "default": false
-    },
-    "notifyDone": {
-      "type": "boolean",
-      "title": "Tell me when work is done",
-      "description": "A notice for each finish while the pane is not watched.",
-      "default": true
-    },
-    "dailyBudget": {
-      "type": "number",
-      "title": "Daily budget ($)",
-      "description": "Warn when a day's spend nears or passes this many dollars. 0: no budget.",
-      "default": 0
     }
   }
 }

@@ -5,7 +5,6 @@ import { syncAgents } from './agents/agents'
 import { loadAccounts } from './git/accounts'
 import { refreshRepo } from './git/git'
 import { livePr } from './git/pr'
-import { keepLease } from './judges/autopilot'
 import { loadGuide } from './memory/explain'
 import { loadProject } from './memory/memory-io'
 
@@ -26,8 +25,6 @@ export function liveTimers($: $) {
     $.clock.every(15000, async () => {
       // The terminal's background, so Auto switches when the terminal does
       if ((await look($)).theme === 'auto') await readTermBg($).catch(() => null)
-      // A running autopilot's lease, so the next session knows whether this one still holds it
-      await keepLease($).catch(() => null)
       if (await paneShown($)) {
         // Each reading by itself: one that fails must not skip the rest of the tick
         await refreshRepo($).catch(() => null)

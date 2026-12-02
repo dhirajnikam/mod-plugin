@@ -404,7 +404,7 @@ test("the Rules tab lists each scope's skills and switches one between Claude lo
   await ui.press({ key: 'sk-/repo/.claude/skills/release/SKILL.md' })
   expect(writes.length).toBe(before)
   expect(disk['/repo/.claude/skills/release/SKILL.md']).toBe(edited)
-  expect(toasts.join('\n')).toContain('changed while it was being switched')
+  expect(toasts.join('\n')).toContain('changed since it was read')
   expect(JSON.stringify(await ui.drawn())).toContain('Cut a careful release')
   // You, everywhere: notes, kept for /notes; let Claude load it, the CRLF file kept as CRLF
   await ui.press({ key: 'rscope-user' })
@@ -590,5 +590,66 @@ test('the Rules tab shows what loads every session, from the real files and thei
   expect(total(d)).toBe(files + small)
   expect(d).toContain('Skills Claude may load: 1')
   expect(writes).toEqual(['/repo/.claude/skills/big/SKILL.md'])
+  await ui.unmount()
+})
+
+test('the Rules tab never writes over a change made since it read the file', { timeoutMs: 20_000 }, async ($, on) => {
+  const disk: Record<string, string> = {
+    '/repo/.claude/settings.json': JSON.stringify({ permissions: { allow: ['Bash(npm test:*)'] } }),
+    '/repo/CLAUDE.md': '# Repo\n- Run the tests first\n',
+    '/repo/.mcp.json': JSON.stringify({ mcpServers: { a: { command: 'a-srv' } } }),
+  }
+  const toasts: string[] = []
+  on('clock.now', async () => ({ value: 1_000_000 }))
+  on('ui.toast', async (_: unknown, e: any) => (toasts.push(String(e.text)), { value: undefined }))
+  on('ui.open', async () => ({ value: { isPlaced: true } }))
+  on('store.get', async () => ({ value: undefined }))
+  on('store.set', async () => ({ value: undefined }))
+  on('session.cwd', async () => ({ value: '/repo' }))
+  on('env.get', async (_: unknown, e: any) => ({ value: e.name === 'HOME' ? '/home/me' : undefined }) as never)
+  on('fs.exists', async (_: unknown, e: any) => ({ value: posix(e.path) in disk }))
+  // Another writer's change, made the moment after the next read of a file
+  let other: { path: string; text: string } | null = null
+  on('fs.read', async (_: unknown, e: any) => {
+    if (!(posix(e.path) in disk)) throw new Error('ENOENT')
+    const now = disk[posix(e.path)]
+    if (other?.path === posix(e.path)) ((disk[other.path] = other.text), (other = null))
+    return { value: now } as never
+  })
+  on('fs.write', async (_: unknown, e: any) => ((disk[posix(e.path)] = e.text), { value: undefined }))
+  on('process.run', async (_: unknown, e: any) => {
+    const cmd = (Object.values(e as object).find(Array.isArray) as string[]).join(' ')
+    return repoGit(cmd) ?? ok('')
+  })
+  on('command.run', async () => ({ text: '' }))
+  await $.command.run({ command: 'cockpit', args: 'tab rules' } as never)
+  const ui = await $.ui.mount(pane as never)
+  await openMore(ui)
+  // Settings JSON: the other writer's field survives, and the person's rule is added to the fresh file
+  other = { path: '/repo/.claude/settings.json', text: JSON.stringify({ model: 'opus', permissions: { allow: ['Bash(npm test:*)'] } }) }
+  await ui.press({ key: 'radd-perm' })
+  await (ui as any).input({ key: 'rf-ruleB', text: 'Bash(ls:*)' } as never)
+  expect(JSON.parse(disk['/repo/.claude/settings.json']!)).toEqual({ model: 'opus', permissions: { allow: ['Bash(npm test:*)', 'Bash(ls:*)'] } })
+  // The other writer made the file something that is not JSON: nothing is written
+  other = { path: '/repo/.claude/settings.json', text: '{ "model": ' }
+  await ui.press({ key: 'radd-perm' })
+  await (ui as any).input({ key: 'rf-ruleB', text: 'Bash(pwd:*)' } as never)
+  expect(disk['/repo/.claude/settings.json']).toBe('{ "model": ')
+  expect(toasts.join('\n')).toContain('changed since it was read')
+  disk['/repo/.claude/settings.json'] = JSON.stringify({ permissions: {} })
+  // CLAUDE.md: refused, the other writer's text kept
+  toasts.length = 0
+  const edited = '# Repo\n- Run the tests first\n- Never push to main\n'
+  other = { path: '/repo/CLAUDE.md', text: edited }
+  await ui.press({ key: 'radd-rule' })
+  await (ui as any).input({ key: 'rf-ruleB', text: 'Keep diffs small' } as never)
+  expect(disk['/repo/CLAUDE.md']).toBe(edited)
+  expect(toasts.join('\n')).toContain('changed since it was read')
+  // .mcp.json: the other writer's server survives the new one
+  await ui.press({ key: 'radd-mcp' })
+  await (ui as any).input({ key: 'rf-ruleA', text: 'c', kind: 'change' } as never)
+  other = { path: '/repo/.mcp.json', text: JSON.stringify({ mcpServers: { a: { command: 'a-srv' }, b: { command: 'b-srv' } } }) }
+  await (ui as any).input({ key: 'rf-ruleB', text: 'c-srv' } as never)
+  expect(Object.keys(JSON.parse(disk['/repo/.mcp.json']!).mcpServers)).toEqual(['a', 'b', 'c'])
   await ui.unmount()
 })

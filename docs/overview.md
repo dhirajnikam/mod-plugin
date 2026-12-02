@@ -15,7 +15,7 @@ the current one in bold) and **Approach** (the last three decisions as sentences
 - **Ticket**, under the first sentence, once you tick one in the [Tickets tab](tickets.md): the ticket being worked
   on (and how many more), linking to that tab.
 - **Needs you**: the attention card, for a question Claude is waiting on or a commit Cockpit proposes (Commit, Skip).
-- **Autopilot**, once one has started and until you clear it (×): its cycle (and for the product owner its round, vision and goals built), the milestones ticked, what the judges said is missing, the spend and the time, with ■ Stop and ▶ Resume.
+- **Autopilot**, once one has started and until you clear it (×): its cycle, the milestones ticked, what the judges said is missing, the spend and the time, with ■ Stop and ▶ Resume.
   See [Autopilot](autopilot.md).
 - **The current flow**: a progress ring, the task, the goal while one stands (`/goal`), the cost and, once a turn ends, how long it took (while it runs, the
   header's badge counts it), then the
@@ -36,16 +36,7 @@ the current one in bold) and **Approach** (the last three decisions as sentences
   conversation afresh, as `/clear`, after you confirm); the tokens by kind are folded.
 - **Decisions**: one line each, the question and what came of it; the judges' mode and rules are folded. See
   [Judges](judges.md).
-- **Earlier sessions**, folded, with what the last 14 days cost on its heading. Opened: the spend of each of those days
-  as a bar with its dollars, and the five costliest sessions with their date, length and turns. Each session's spend
-  is kept in `.cockpit/history.json` at every turn's end and when the session ends: its start and last saved time, its
-  dollars as Claude Code's `/cost` totals them, its context tokens at its last turn (Claude Code reports no running
-  token total) and its turns. They are Claude Code's estimates, not a bill.
-- **Daily budget ($)**, in the opened Earlier sessions (none until you set one; kept across sessions; **Clear** removes
-  it): today's spend against it shows there and on the band above the prompt, amber from 80% and red from 100%, and
-  crossing each sends one notice that day (shared by every session in the repository; a raised budget warns afresh),
-  even while the pane is on screen and with finish notices off. Plain dollars only (10, 12.50). A session counts on
-  the day it started, so one running past midnight adds to the day before. It only warns: nothing is ever stopped.
+- **Earlier sessions**, folded: the last flows of earlier sessions, read from `.cockpit/history.json`.
 
 ## Codebase guide
 
@@ -57,31 +48,6 @@ how to build, test and run it, and where to start for common changes. The prompt
 Once the file exists the row shows its path and when it was written, a **Refresh** button (Claude updates it in
 place and keeps your edits) and a box, "Ask Claude to change the guide…", whose text goes to Claude as
 `Edit docs/CODEBASE.md: <what you typed>`. Open only names the path: the host has no call to open a file.
-
-## Restructure
-
-`/cockpit restructure [what you want from it]` has the layout of a project decided by you and Claude together. It
-works on a new project (Claude proposes a starting scaffold from what you describe) and on an old one (the fewest
-moves that fix a real problem). It takes two commands, and only the second moves anything:
-
-1. **`/cockpit restructure`** (or **Propose a structure** on the [Activity tab](activity.md), which names the
-   loops and oversized features its map shows) hands Claude one prompt: read the project, start two or three agents that search the web
-   for what the stack's official docs recommend, how well-known projects of the same kind are laid out, and what makes
-   a codebase easy for coding agents to work in, then write a proposal to `.cockpit/restructure.md` (git-ignored). The
-   proposal holds its sources with their URLs, the layout now and proposed, every move with what else must change, what
-   stays, the risks and the checks, and open questions. Searches name the stack, never your project or its code.
-2. Read the proposal and change what you disagree with, in the file or by telling Claude. Run `/cockpit restructure`
-   again to have it revised; your edits are kept.
-3. **`/cockpit restructure agree`** is your yes. Claude reads the file as it now stands; if it disagrees with a change
-   of yours it moves nothing, says why and waits for you to agree again. Otherwise it applies the moves one at a time
-   on a new branch with `git mv`, fixing imports, config, CI and docs and running the proposal's checks after each. It
-   never commits or pushes: the diff is yours to review.
-
-The yes is a command so that only you can give it. `agree` is taken only when you send it yourself (at the prompt, from
-your phone or web client, or through the app or script you drive Claude Code with): a run of it by a plugin, the [judges](judges.md)' next step among them, by a schedule
-or by another session is refused. Both commands are refused while the [autopilot](autopilot.md) runs, and `agree`
-until a proposal exists. The research agents and their web searches cost what any agents you start cost, and run
-under your own permission rules; Cockpit itself makes no model call for it.
 
 ## Around the prompt and in the chat
 

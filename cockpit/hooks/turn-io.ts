@@ -1,13 +1,10 @@
 import type { Changed, FileOp, Ph } from '../types'
 import type { $ } from './core/core'
 import { look, set } from './core/core'
-import { tellDone, checkBudget } from './core/notify'
 import { repoRoot } from './core/repos'
 import { measure } from './core/session'
-import { sessionsNow } from './core/spend'
 import { syncAgents, workChanged } from './agents/agents'
 import { planSeen } from './agents/registry'
-import { verifyState } from './core/experts'
 import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
@@ -89,8 +86,6 @@ export async function mainTurnEnd($: $, e: { isAborted?: boolean | undefined; du
   await syncAgents($)
   const s = await look($)
   const didChange = turn.changed || (turn.atStart !== null && s.repo.changed.length > 0 && changesOf(s.repo.changed) !== turn.atStart)
-  // The cycle this turn was, before the autopilot moves on to the next
-  const endedCycle = s.autopilot?.status === 'running' ? s.autopilot.cycle : 0
   // The autopilot's next cycle, once this turn's figures are in (cost for its budget, changes for its stall count)
   // A failure here must not leave the run marked running with no next cycle: it pauses, saying why
   await autopilotTurnEnd($, e.answer ?? '', didChange, !!e.isAborted, s.turnStart).catch(err => stopAutopilot($, 'paused', `its turn's end failed: ${String((err as Error)?.message ?? err).slice(0, 120)}`).catch(() => null))
@@ -110,20 +105,7 @@ export async function mainTurnEnd($: $, e: { isAborted?: boolean | undefined; du
     const del = s.repo.changed.reduce((n, c) => n + Math.max(0, c.del - (was.get(c.path)?.del ?? 0)), 0)
     await onFlow($, flowId, f => ({ add: Math.max(f.add, add), del: Math.max(f.del, del) }))
   }
-  // A notice while you are not watching: the autopilot's cycle while one runs, else the turn
-  const now2 = await look($)
-  const ap = now2.autopilot
-  const fl = now2.flows.find(f => f.id === flowId)
-  if (ap && endedCycle && !e.isAborted) await tellDone($, `cycle:${ap.at}:${endedCycle}`, { kind: 'cycle', cycle: endedCycle, ticked: ap.done, total: ap.total, spent: Math.max(0, now2.cost - ap.costAt), ...(ap.status !== 'running' ? { ended: ap.status } : {}) }).catch(() => null)
-  else if (fl && !e.isAborted) {
-    const vs = verifyState(now2.agents)
-    await tellDone($, `turn:${flowId}:${e.turnId}`, { kind: 'turn', task: fl.task, files: now2.repo.changed.length, add: fl.add, del: fl.del, ...(vs.cases.length ? { tests: { pass: vs.pass, total: vs.cases.length } } : {}) }).catch(() => null)
-  }
   await workChanged($, { by: 'turn', changed: didChange })
-  // The daily budget's warnings, once each a day
-  const sb = await look($)
-  const at = await $.clock.now()
-  await checkBudget($, sessionsNow(sb, at), at).catch(() => null)
 }
 
 // The plan after one of Claude's plan tools ran. A task list kept by the main loop is the current flow's; one a

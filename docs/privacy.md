@@ -6,7 +6,7 @@ the [security policy](../SECURITY.md).
 ## What is kept, and where
 
 - **In the repository**, in `.cockpit/` at its top folder: `history.json` (every finished flow and agent run, and
-  Cockpit's commits, and each session's spend: its start, length, dollars, context tokens and turns, across sessions),
+  Cockpit's commits),
   the codebase memory (`memory.json`, `MEMORY.md`, the feature pages in `memory/`), hand-off briefs, and the
   autopilot's roadmap. The folder has its own `.gitignore` of `*`, so none of it is committed, auto-commit included.
 - **In Claude Code's plugin store**, across sessions: Focus, the theme, the judges' mode and the Agents settings; the
@@ -26,7 +26,7 @@ has no row here.
 | `feature-names` | a session start that finds files added or removed | Sonnet | each source file's path, exports, first comment and imports | (always on) |
 | `judge-complexity` | each question or next step Claude asks you | Haiku | the question and its options | `/cockpit mode off` |
 | `judge-context` | each judged decision but the autopilot's | a fork of the session's model | the whole conversation so far, asked for a 120-word summary | `/cockpit mode off` |
-| `judge-votes` | each judged decision, 3, 6 or 9 times | Haiku; with `judgeModels` mixed or wide, Sonnet and Opus on some seats | that summary, the question and its options; for the autopilot's claim of done, the roadmap, the commits since it began, the uncommitted diffstat and the end of Claude's answer; for the product owner's next goal, the vision, the goals built and its study | `/cockpit mode off` |
+| `judge-votes` | each judged decision, 3, 6 or 9 times | Haiku; with `judgeModels` mixed or wide, Sonnet and Opus on some seats | that summary, the question and its options; for the autopilot's claim of done, the roadmap, the commits since it began, the uncommitted diffstat and the end of Claude's answer | `/cockpit mode off` |
 | `ticket-explain` | the first time you open a ticket in the Tickets tab (kept after that), **↻ Write it again**, and `/cockpit ticket` | Haiku | the ticket's kind, key, title, status, parent and description (cut to 6,000 characters), the titles of up to 20 tickets under it, and the name and one line of each feature in the codebase memory | (only when you open a ticket) |
 | `agent-definition` | **+ New agent** | Sonnet | the description you typed | (only when you press it) |
 
@@ -50,13 +50,6 @@ run view). **Fix failing checks** puts the end of each failing CI log into your 
 the model like anything you paste; GitHub masks the repository's secrets in its logs, but anything else a job prints
 goes with it. When each runs, and what it
 changes on your machine, is in the [security policy](../SECURITY.md#what-cockpit-can-do-on-your-machine).
-
-## Notices
-
-**Tell me when work is done** (on until you turn it off) sends each finish's notice through Claude Code's own
-notification channel, to your terminal and any `Notification` hook you have: a task's first words, file counts, an
-agent's REPORT line or a failing case's name. Nothing leaves your machine through Cockpit; a hook you set up may send
-it on.
 
 ## What costs, and what is on by default
 

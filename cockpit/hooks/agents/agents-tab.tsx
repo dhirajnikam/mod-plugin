@@ -241,7 +241,7 @@ export function Agents($: $, v: V) {
   const startFromForm = () => {
     const goal = (s.ui.apGoal ?? '').trim()
     if (!goal) return undefined
-    return Promise.all([startAutopilot($, goal, Number(s.ui.apBudget) || 0, Number(s.ui.apHours) || 0, s.ui.apRole ?? 'task'), set($, st => ({ tab: 'overview', ui: { ...st.ui, apOpen: false } }))])
+    return Promise.all([startAutopilot($, goal, Number(s.ui.apBudget) || 0, Number(s.ui.apHours) || 0), set($, st => ({ tab: 'overview', ui: { ...st.ui, apOpen: false } }))])
   }
   // Enter runs a form with the text as typed, its button with the text the state holds
   const create = (val = s.ui.describe) => (val.trim() ? inBackground($, 'agent', 'Making the agent', () => createAgent($, val.trim())) : undefined)
@@ -324,17 +324,14 @@ export function Agents($: $, v: V) {
           </Box>
       {s.ui.apOpen && (
         <Box flexDirection="column" borderStyle="round" borderColor={t.lo} paddingX={1}>
-          <Seg v={v} id="ap-role" value={s.ui.apRole ?? 'task'} items={[['task', '⟳ Task'], ['product', '◈ Product owner']]} onPick={k => setUi($, { apRole: k as 'task' | 'product' })} />
-          <Input key="ap-goal" label={s.ui.apRole === 'product' ? 'Vision' : 'Goal'} placeholder={s.ui.apRole === 'product' ? 'The fastest offline-first notes app for teams' : 'Add offline sync, with tests, and keep the app fast'} value={s.ui.apGoal ?? ''} rows={grow(v, s.ui.apGoal, 'Goal')} submitLabel="start" onInput={val => setUi($, { apGoal: val })} onSubmit={() => startFromForm()} />
+          <Input key="ap-goal" label="Goal" placeholder="Add offline sync, with tests, and keep the app fast" value={s.ui.apGoal ?? ''} rows={grow(v, s.ui.apGoal, 'Goal')} submitLabel="start" onInput={val => setUi($, { apGoal: val })} onSubmit={() => startFromForm()} />
           <Box columnGap={sp(v, 2)} flexWrap="wrap" alignItems="center">
             <Input key="ap-budget" label="Budget $" placeholder="none" value={s.ui.apBudget ?? ''} submitLabel="start" onInput={val => setUi($, { apBudget: val })} onSubmit={() => startFromForm()} />
             <Input key="ap-hours" label="Hours" placeholder="none" value={s.ui.apHours ?? ''} submitLabel="start" onInput={val => setUi($, { apHours: val })} onSubmit={() => startFromForm()} />
-            <Button key="ap-go" label={s.ui.apRole === 'product' ? 'Start product owner' : 'Start task'} variant="primary" onPress={() => startFromForm()} />
+            <Button key="ap-go" label="Start task" variant="primary" onPress={() => startFromForm()} />
           </Box>
           <Text color={t.dim} size="footnote" wrap="wrap">
-            {s.ui.apRole === 'product'
-              ? 'Each round the product owner studies the product and where its field is going, proposes the next goals, and the judges pick one; the task builds it, then the next round starts. It runs until you stop it or a limit is hit, and never pushes or publishes.'
-              : 'Claude works cycle after cycle from a roadmap in .cockpit/roadmap.md, each cycle told what the earlier ones did, until the judges agree the goal is reached. Leave budget and hours empty to run until it is done; it pauses for you on anything hard to undo, and after three cycles that change nothing.'}
+            {'Claude works cycle after cycle from a roadmap in .cockpit/roadmap.md, each cycle told what the earlier ones did, until the judges agree the goal is reached. Leave budget and hours empty to run until it is done; it pauses for you on anything hard to undo, and after three cycles that change nothing.'}
           </Text>
         </Box>
       )}
@@ -451,11 +448,10 @@ export function Agents($: $, v: V) {
         </Box>
       )}
       <Box flexDirection="column">
-        <Fold v={v} id="fold-settings" open={!!s.ui.collapsed['ag-settings']} label="Settings" note={`both testers ${s.testAgents ? 'on' : 'off'} · verify each turn ${s.autoVerify ? 'on' : 'off'} · notices ${s.notifyDone !== false ? 'on' : 'off'}`} onPress={() => setUi($, ui => ({ collapsed: { ...ui.collapsed, 'ag-settings': !ui.collapsed['ag-settings'] } }))} />
+        <Fold v={v} id="fold-settings" open={!!s.ui.collapsed['ag-settings']} label="Settings" note={`both testers ${s.testAgents ? 'on' : 'off'} · verify each turn ${s.autoVerify ? 'on' : 'off'}`} onPress={() => setUi($, ui => ({ collapsed: { ...ui.collapsed, 'ag-settings': !ui.collapsed['ag-settings'] } }))} />
         {s.ui.collapsed['ag-settings'] && <Check v={v} id="testagents" on={s.testAgents} label="Test each agent's work: a positive and a negative tester" onPress={() => set($, st => ({ testAgents: !st.testAgents }))} />}
         {s.ui.collapsed['ag-settings'] && <Check v={v} id="choosemodel" on={s.chooseModel} label="Choose model and effort for me" onPress={() => set($, st => ({ chooseModel: !st.chooseModel }))} />}
         {s.ui.collapsed['ag-settings'] && <Check v={v} id="autoverify" on={s.autoVerify} label="Verify after each turn that changes files" onPress={() => set($, st => ({ autoVerify: !st.autoVerify }))} />}
-        {s.ui.collapsed['ag-settings'] && <Check v={v} id="notify-done" on={s.notifyDone !== false} label="Tell me when work is done (while I am not watching this pane; a daily budget warns regardless)" onPress={() => set($, st => ({ notifyDone: st.notifyDone === false }))} />}
       </Box>
         </Box>
       )}

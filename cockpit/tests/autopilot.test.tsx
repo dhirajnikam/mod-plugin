@@ -1,6 +1,5 @@
 import { expect, test } from 'claude-code/testing'
 import { openMore, ok, posix, repoGit } from './more'
-import { parseOptions } from '../hooks/judges/decisions'
 
 // The autopilot's two roles end to end, with the engine stood in: a file system in memory, judges whose replies the
 // test writes, and the prompts Cockpit sends
@@ -135,112 +134,18 @@ test('cycles that tick nothing are told to change approach, and a reworded next 
   expect(await overview($)).toContain('three cycles in a row changed nothing')
 })
 
-test('the product owner scouts, the judges pick its next goal, the task builds it, and the next round starts', { timeoutMs: 20_000 }, async ($, on) => {
-  const log = stand(on)
-  // With the judges off, or only advising, nobody would choose
-  for (const m of ['off', 'ask']) {
-    await $.command.run({ command: 'cockpit', args: `mode ${m}` } as never)
-    expect(JSON.stringify(await $.command.run({ command: 'cockpit', args: 'product a great notes app' } as never))).toContain('needs the judges')
-  }
-  await $.command.run({ command: 'cockpit', args: 'mode auto' } as never)
-  log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: an older goal\n- [x] old: done\n'
-  await $.command.run({ command: 'cockpit', args: 'product $50 a great notes app' } as never)
-  await settle()
-  expect(log.submitted.at(-1)).toContain('Product owner, round 1. Vision: a great notes app')
-  expect(log.submitted.at(-1)).toContain('search the web')
-  expect(await overview($)).toContain('PRODUCT OWNER · ROUND 1 · SCOUTING')
-  // Its options go to the judges, who pick the second; the task starts on it, on a roadmap of its own
-  log.vote = '2 - users ask for it most'
-  await cycle($, log, 'Studied the field.\nPRODUCT: OPTION add tags :: every rival has them\nPRODUCT: OPTION add offline sync :: the most asked-for feature\nPRODUCT: OPTION Add tags :: said twice\nPRODUCT: OPTION add themes :: cheap', false)
-  // A repeated option is listed once
-  expect(log.judged.at(-1)?.match(/^\d+\. add tags/gim)?.length).toBe(1)
-  expect(log.judged.at(-1)).toContain('Vision: a great notes app')
-  expect(log.submitted.at(-1)).toContain('Autopilot, cycle 1. Goal: add offline sync')
-  expect(log.submitted.at(-1)).toContain("product owner's pick, toward the vision: a great notes app")
-  expect(log.notes.join()).toContain('Next goal, by the judges: add offline sync')
-  expect(log.files['/repo/.cockpit/roadmap.md']).toBe('# Roadmap: add offline sync\n\n')
-  expect(Object.keys(log.files).some(f => f.startsWith('/repo/.cockpit/roadmaps/an-older-goal-'))).toBe(true)
-  // The goal built and agreed done: the next round scouts again, knowing what was built
-  log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: add offline sync\n- [x] queue: passes\n'
-  log.vote = '1 - the tests prove it'
-  await cycle($, log, 'AUTOPILOT: DONE the queue syncs offline')
-  expect(log.submitted.at(-1)).toContain('Product owner, round 2.')
-  expect(log.submitted.at(-1)).toContain('Built so far, oldest first: add offline sync')
-  const d = await overview($)
-  expect(d).toContain('PRODUCT OWNER · ROUND 2 · SCOUTING')
-  expect(d).toContain('1 goal built')
-  // The next goal's cycles remember only its own: none of the last goal's cycles or commits carry over
-  log.vote = '1 - add search'
-  await cycle($, log, 'PRODUCT: OPTION add search :: asked for\nPRODUCT: OPTION add export :: rivals have it', false)
-  expect(log.submitted.at(-1)).toContain('Goal: add search')
-  log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: add search\n- [ ] index: passes\n'
-  await cycle($, log, 'AUTOPILOT: CONTINUE the index')
-  expect(log.submitted.at(-1)).toContain('- cycle 1: +1 −1 lines')
-  expect(log.submitted.at(-1)?.match(/- cycle \d+:/g)?.length).toBe(1)
-})
-
-test('the product owner\'s options parse from decorated, CRLF and odd lines, and a line with no goal is none', () => {
-  const o = parseOptions('> PRODUCT: OPTION quoted :: a\r\n- PRODUCT: OPTION use a::b namespace :: b\n**PRODUCT: OPTION bold** :: c\nPRODUCT: OPTION :: no goal\nPRODUCT: OPTION plain')
-  expect(o).toEqual([
-    { label: 'quoted', description: 'a' },
-    { label: 'use a::b namespace', description: 'b' },
-    { label: 'bold', description: 'c' },
-    { label: 'plain', description: '' },
-  ])
-  // Numbered or code-formatted lines parse; the rules' template line echoed back does not
-  expect(parseOptions('1. PRODUCT: OPTION a :: x\n2) `PRODUCT: OPTION b :: y`\nPRODUCT: OPTION <the goal> :: <why>').map(x => x.label)).toEqual(['a', 'b'])
-  // Labels differing only in spacing or case are one option
-  expect(parseOptions('PRODUCT: OPTION a b\nPRODUCT: OPTION A  b\nPRODUCT: OPTION c').map(x => x.label)).toEqual(['a b', 'c'])
-  // A unicode line separator ends a line, and a line of spaces parses at once
-  expect(parseOptions('PRODUCT: OPTION x\u2028PRODUCT: OPTION y :: r').map(x => x.label)).toEqual(['x', 'y'])
-  const t = Date.now()
-  expect(parseOptions(`PRODUCT: OPTION a${' '.repeat(200_000)}b :: r`)[0]?.description).toBe('r')
-  expect(Date.now() - t).toBeLessThan(500)
-})
-
-test('the judges\' "option N" votes count; a product owner nobody voted for, or one stuck goal after another, pauses', { timeoutMs: 20_000 }, async ($, on) => {
-  const log = stand(on)
-  await $.command.run({ command: 'cockpit', args: 'product a great notes app' } as never)
-  await settle()
-  // Every judge answers off the point: no goal is built in their name
-  log.vote = 'Hard to say.'
-  await cycle($, log, 'PRODUCT: OPTION add tags :: a\nPRODUCT: OPTION add sync :: b', false)
-  expect(await overview($)).toContain('no judge gave a usable vote on the next goal')
-  // "option number 2" is a vote for the second
-  log.vote = 'I would pick option number 2, it matters most'
-  await $.command.run({ command: 'cockpit', args: 'product resume' } as never)
-  await settle()
-  await cycle($, log, 'PRODUCT: OPTION add tags :: a\nPRODUCT: OPTION add sync :: b', false)
-  expect(log.submitted.at(-1)).toContain('Goal: add sync')
-  // Three goals in a row set aside (each three cycles that change nothing) pause it instead of scouting on
-  for (let g = 0; g < 3; g++) {
-    for (let c = 0; c < 3; c++) await cycle($, log, 'AUTOPILOT: CONTINUE same', false)
-    if (g < 2) await cycle($, log, `PRODUCT: OPTION goal ${g}a :: a\nPRODUCT: OPTION goal ${g}b :: b`, false)
-  }
-  expect(await overview($)).toContain('three goals in a row were set aside')
-})
-
-test('a vote is its leading number; stop and resume act only alone and on their own role; no roadmap is never done', { timeoutMs: 20_000 }, async ($, on) => {
+test('stop and resume act only alone; no roadmap is never done', { timeoutMs: 20_000 }, async ($, on) => {
   const log = stand(on)
   // "stop using jquery" is a goal, not the stop command
   await $.command.run({ command: 'cockpit', args: 'task stop using jquery' } as never)
   await settle()
   expect(log.submitted.at(-1)).toContain('Goal: stop using jquery')
-  // product stop does not stop a task
-  expect(JSON.stringify(await $.command.run({ command: 'cockpit', args: 'product stop' } as never))).toContain('/cockpit task stop')
   expect(await overview($)).toContain('AUTOPILOT · CYCLE 1')
   // A claim of done with no milestones goes back with what is missing, though the judges said Done
   log.vote = '1 - looks fine'
   await cycle($, log, 'AUTOPILOT: DONE all done')
   expect(log.submitted.at(-1)).toContain('has no milestones: write them')
   expect(await overview($)).not.toContain('AUTOPILOT · DONE')
-  await $.command.run({ command: 'cockpit', args: 'task stop' } as never)
-  // The leading number wins over an option the reason mentions
-  log.vote = '2 - better than option 1, which is dull'
-  await $.command.run({ command: 'cockpit', args: 'product a great notes app' } as never)
-  await settle()
-  await cycle($, log, 'PRODUCT: OPTION add tags :: a\nPRODUCT: OPTION add sync :: b', false)
-  expect(log.submitted.at(-1)).toContain('Goal: add sync')
 })
 
 test('DONE claim on the third no-change cycle is judged, not paused', { timeoutMs: 20_000 }, async ($, on) => {
@@ -259,19 +164,6 @@ test('DONE claim on the third no-change cycle is judged, not paused', { timeoutM
   expect(d).toContain('AUTOPILOT · DONE')
 })
 
-test("while the autopilot runs, each cycle's end tells you once, with its milestones and spend, instead of a turn's notice", { timeoutMs: 20_000 }, async ($, on) => {
-  const log = stand(on)
-  await $.command.run({ command: 'cockpit', args: 'task tidy the docs' } as never)
-  await settle()
-  log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: tidy the docs\n- [x] readme: links pass\n- [ ] guide: links pass\n'
-  await cycle($, log, 'Ticked the readme.\nAUTOPILOT: CONTINUE guide')
-  const cycleNotes = log.notices.filter(x => x.title?.startsWith('Autopilot cycle'))
-  expect(cycleNotes.length).toBe(1)
-  expect(cycleNotes[0]!.title).toBe('Autopilot cycle 1 done')
-  expect(cycleNotes[0]!.text).toMatch(/^1 of 2 milestones ticked · \$\d+\.\d\d spent$/)
-  expect(log.notices.some(x => x.title === 'Claude is done')).toBe(false)
-})
-
 test('Full with a limit never pauses for a stall, and its prompt lets Claude push, open and merge the pull request', { timeoutMs: 20_000 }, async ($, on) => {
   const log = stand(on)
   await $.command.run({ command: 'cockpit', args: 'mode full' } as never)
@@ -286,8 +178,6 @@ test('Full with a limit never pauses for a stall, and its prompt lets Claude pus
   expect(log.submitted.at(-1)).toContain('Do not repeat the last approach')
   expect(log.notes.join()).toContain('going on with another approach (Full)')
   expect(await overview($)).not.toContain('AUTOPILOT · PAUSED')
-  // The run is kept for the next session
-  expect(JSON.parse(log.files['/repo/.cockpit/autopilot.json']!).ap.status).toBe('running')
 })
 
 test('Full without a limit keeps the pauses, since nothing else would stop it', { timeoutMs: 20_000 }, async ($, on) => {
@@ -300,43 +190,4 @@ test('Full without a limit keeps the pauses, since nothing else would stop it', 
   log.files['/repo/.cockpit/roadmap.md'] = '# Roadmap: add offline sync\n- [ ] queue: the queue test passes\n'
   for (const w of ['one', 'two', 'three', 'four']) await cycle($, log, `AUTOPILOT: CONTINUE the queue, ${w}`, false)
   expect(await overview($)).toContain('three cycles in a row changed nothing')
-})
-
-test('Full resumes a run the last session left running, its spend carried; a stopped one, or one in Auto, stays', { timeoutMs: 20_000 }, async ($, on) => {
-  const log = stand(on)
-  on('session.start', async () => ({ cwd: '/repo' }))
-  on('command.register', async () => ({ value: {} }) as never)
-  const ap = { goal: 'add offline sync', goalAt: 900_000, budget: 20, hours: 0, at: 900_000, costAt: 0, cycle: 3, status: 'running', why: '', next: 'the queue', stall: 0, done: 1, total: 2, role: 'task' }
-  const start = () => $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never).then(settle)
-  // In Auto it is left alone
-  log.prefs = { mode: 'auto' }
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: true })
-  await start()
-  expect(log.submitted.length).toBe(0)
-  // Saved while it ran in Auto: it never resumes into Full's pushes
-  log.prefs = { mode: 'full' }
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: false })
-  await start()
-  expect(log.submitted.length).toBe(0)
-  // Held by another session's fresh lease: left to it
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 9e15, free: true })
-  await start()
-  expect(log.submitted.length).toBe(0)
-  // Stopped by you: left alone in Full too
-  log.prefs = { mode: 'full' }
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap: { ...ap, status: 'stopped' }, spent: 5, session: 7, savedAt: 0, free: true })
-  await start()
-  expect(log.submitted.length).toBe(0)
-  // Running when its session ended (which released its lease): it goes on at the next cycle, the $5 spent still counted
-  log.files['/repo/.cockpit/autopilot.json'] = JSON.stringify({ ap, spent: 5, session: 7, savedAt: 0, free: true })
-  await start()
-  expect(log.submitted.at(-1)).toContain('Autopilot, cycle 4. Goal: add offline sync')
-  expect(log.notes.join()).toContain('resumed from the last session')
-  expect(JSON.parse(log.files['/repo/.cockpit/autopilot.json']!).spent).toBe(5)
-  // A second start (an enable) does not send it twice
-  await start()
-  expect(log.submitted.length).toBe(1)
-  // The session's end releases the lease, so a restart a moment later takes the run on
-  await $.session.end({ reason: 'exit' } as never).catch(() => null)
-  expect(JSON.parse(log.files['/repo/.cockpit/autopilot.json']!).savedAt).toBe(0)
 })
