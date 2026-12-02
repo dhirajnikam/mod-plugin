@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-02
+
 ### Removed
 - The product owner role (`/cockpit product`, its scout phase, goals set aside and the Agents tab's role switch): the autopilot is now the task alone.
 - Full mode's resume across sessions (the lease and `.cockpit/autopilot.json`): a Full run now ends with its session.
@@ -522,7 +524,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   mode, judges for Claude's questions, tester subagents, agents, and a Git tab with several accounts.
 - `ui-template`, the earlier mod, and `design/`, the design Cockpit is built from.
 
-[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.0...main
+[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.17.0...main
+[0.17.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.2...v0.17.0
+[0.16.2]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.1...v0.16.2
+[0.16.1]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/dhirajnikam/mod-plugin/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.14.0...v0.15.0
