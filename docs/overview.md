@@ -47,7 +47,8 @@ empty heading:
 - one summary line: the tasks, the time Claude spent on them, and the lines they changed (`4 tasks with Claude · 51m · +215 −47`);
 - at most two tips, each with the number behind it and what to do, shown only when the numbers say something:
   - **untested changes**: half or more of at least three changes never reached Verify (`3 of the last 4 changes never
-    reached Verify · /cockpit test runs it`), with **Run tests now ›**, which starts the Verify pipeline;
+    reached Verify`), with **Run tests now ›**, which starts the Verify pipeline (the `cockpit:insight` skill names
+    `/cockpit test` instead);
   - **stopped tasks**: two or more of the last ten were stopped part way;
   - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, unless a plugin
     or a notification sent it.

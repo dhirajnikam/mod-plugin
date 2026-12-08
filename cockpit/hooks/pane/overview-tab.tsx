@@ -230,9 +230,9 @@ export function Overview($: $, v: V) {
             <Box key={`wk-${x}`} flexDirection="column">
               <Text wrap="wrap">
                 <Text color={t.accent}>{'→ '}</Text>
-                <Text color={t.text}>{x}</Text>
+                {/* The pane does the command on a press, so the tip drops the words that name it */}
+                <Text color={t.text}>{x.replace(' · /cockpit test runs it', '')}</Text>
               </Text>
-              {/* The tip that names a command does it on a press */}
               {x.includes('/cockpit test') && (
                 <Button key="wk-test" plain onPress={() => inBackground($, 'verify', 'Tests', () => startPipeline($, 'verify'))}>
                   <Text color={t.accent}>{'  Run tests now ›'}</Text>

@@ -118,7 +118,9 @@ test('the Overview shows This week from the history, on both surfaces, and its R
     const drawn = text(await p.drawn())
     expect(drawn).toContain('THIS WEEK')
     expect(drawn).toContain('3 tasks with Claude · 20m · +6 −3')
-    expect(drawn).toContain('3 of the last 3 changes never reached Verify · /cockpit test runs it')
+    expect(drawn).toContain('3 of the last 3 changes never reached Verify')
+    expect(drawn).toContain('Run tests now ›')
+    expect(drawn).not.toContain('/cockpit test runs it')
     await p.unmount()
   }
   // The tip's button runs the tests: the Verify pipeline's first expert is asked for
