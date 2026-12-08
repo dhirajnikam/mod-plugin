@@ -105,3 +105,10 @@ ts	id	event	commit	hash	note	result
 2026-12-08T21:48:38Z	test-signal	run	be6a33e	ce2a4db02fb1e838	exit 0, 17.5 s	holds
 2026-12-08T21:48:56Z	history-keep	run	be6a33e	fa9b466a5129f7aa	exit 0, 17 s	holds
 2026-12-08T21:49:13Z	tested-after-verify	run	be6a33e	69bccd3cfe15fbda	exit 0, 17.2 s	holds
+2026-12-08T22:13:26Z	tested-after-verify	sync	f14dc4e	69bccd3cfe15fbda	round 10: F1 F3 fixed in f14dc4e	holds
+2026-12-08T22:13:26Z	insight-post	run	f14dc4e	e82562cdd24705d0	exit 0, 17.2 s	holds
+2026-12-08T22:13:44Z	insight-counts	run	f14dc4e	e82562cdd24705d0	exit 0, 17.5 s	holds
+2026-12-08T22:14:01Z	insight-input	run	f14dc4e	e82562cdd24705d0	exit 0, 17.9 s	holds
+2026-12-08T22:14:19Z	test-signal	run	f14dc4e	a5076066da2bc516	exit 0, 17.3 s	holds
+2026-12-08T22:14:36Z	history-keep	run	f14dc4e	fa9b466a5129f7aa	exit 0, 21.9 s	holds
+2026-12-08T22:14:58Z	tested-after-verify	run	f14dc4e	69bccd3cfe15fbda	exit 0, 17.7 s	holds
