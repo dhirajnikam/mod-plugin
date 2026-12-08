@@ -25,3 +25,30 @@ ts	id	event	commit	hash	note	result
 2026-12-08T17:32:29Z	insight-post	mutate	fcbc6fa	e12a6a59d4290035	killed 9, survived 3, invalid 0. 12 planted of 141 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 9 of 12
 2026-12-08T17:32:29Z	insight-counts	mutate	fcbc6fa	e12a6a59d4290035	killed 9, survived 3, invalid 0. 12 planted of 141 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 9 of 12
 2026-12-08T17:32:29Z	insight-input	mutate	fcbc6fa	e12a6a59d4290035	killed 9, survived 3, invalid 0. 12 planted of 141 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 9 of 12
+2026-12-08T17:54:08Z	test-signal	add	b79538c	5a7884f29fcc96b0	a shell command counts as a test run only when one part of its chain runs a test runner or test script and does not start with a reader (grep, ls, cat, echo, git…)	unchecked
+2026-12-08T17:54:08Z	history-keep	add	b79538c	9e4953e69164b022	a save never drops a flow, agent or commit the history file held: an unreadable file is not written, an unusable one is kept aside before the backup replaces it	unchecked
+2026-12-08T17:54:09Z	tested-after-verify	add	b79538c	53611028c0c1f1f3	after a Verify pipeline passes at t, every finished flow edited at or before t has testAt = t, and a running flow is untouched	unchecked
+2026-12-08T17:54:09Z	insight-post	run	b79538c	4d5cf51c1544ac4d	exit 0, 16.3 s	holds
+2026-12-08T17:54:25Z	insight-counts	run	b79538c	4d5cf51c1544ac4d	exit 0, 16.3 s	holds
+2026-12-08T17:54:42Z	insight-input	run	b79538c	4d5cf51c1544ac4d	exit 0, 16.2 s	holds
+2026-12-08T17:54:58Z	test-signal	run	b79538c	5a7884f29fcc96b0	exit 0, 16.3 s	holds
+2026-12-08T17:55:14Z	history-keep	run	b79538c	9e4953e69164b022	exit 0, 16.2 s	holds
+2026-12-08T17:55:30Z	tested-after-verify	run	b79538c	53611028c0c1f1f3	exit 0, 16.4 s	holds
+2026-12-08T17:58:46Z	insight-post	mutate	b79538c	4d5cf51c1544ac4d	killed 11, survived 1, invalid 0. 12 planted of 285 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 11 of 12
+2026-12-08T17:58:46Z	insight-counts	mutate	b79538c	4d5cf51c1544ac4d	killed 11, survived 1, invalid 0. 12 planted of 285 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 11 of 12
+2026-12-08T17:58:46Z	insight-input	mutate	b79538c	4d5cf51c1544ac4d	killed 11, survived 1, invalid 0. 12 planted of 285 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 11 of 12
+2026-12-08T18:01:41Z	test-signal	mutate	b79538c	5a7884f29fcc96b0	killed 8, survived 4, invalid 0. 12 planted of 581 possible, seed 1. Report in verify/mutation/test-signal.txt	killed 8 of 12
+2026-12-08T18:04:40Z	history-keep	mutate	5ad7e74	9e4953e69164b022	killed 11, survived 1, invalid 0. 12 planted of 104 possible, seed 1. Report in verify/mutation/history-keep.txt	killed 11 of 12
+2026-12-08T18:07:42Z	tested-after-verify	mutate	5ad7e74	53611028c0c1f1f3	killed 8, survived 4, invalid 0. 12 planted of 1031 possible, seed 1. Report in verify/mutation/tested-after-verify.txt	killed 8 of 12
+2026-12-08T18:08:23Z	insight-post	sync	5ad7e74	4d5cf51c1544ac4d	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:23Z	insight-counts	sync	5ad7e74	4d5cf51c1544ac4d	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	insight-input	sync	5ad7e74	4d5cf51c1544ac4d	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	test-signal	sync	5ad7e74	5a7884f29fcc96b0	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	history-keep	sync	5ad7e74	9e4953e69164b022	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	tested-after-verify	sync	5ad7e74	53611028c0c1f1f3	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	insight-post	run	5ad7e74	4d5cf51c1544ac4d	exit 0, 16.6 s	holds
+2026-12-08T18:08:41Z	insight-counts	run	5ad7e74	4d5cf51c1544ac4d	exit 0, 16.3 s	holds
+2026-12-08T18:08:57Z	insight-input	run	5ad7e74	4d5cf51c1544ac4d	exit 0, 16.6 s	holds
+2026-12-08T18:09:14Z	test-signal	run	5ad7e74	5a7884f29fcc96b0	exit 0, 16.4 s	holds
+2026-12-08T18:09:30Z	history-keep	run	5ad7e74	9e4953e69164b022	exit 0, 16.6 s	holds
+2026-12-08T18:09:47Z	tested-after-verify	run	5ad7e74	53611028c0c1f1f3	exit 0, 16.4 s	holds

@@ -1,0 +1,206 @@
+# made by 100x verify mutate
+# command: claude plugin test ./cockpit
+# defect: cockpit/hooks/flows/tools.ts:18 word: 'Edit' becomes 'NotebookEdit'
+# exit: 1
+# digest: 363838abbb54b3e6
+FAIL  test-signal. a planted defect made the check fail at cockpit/hooks/flows/tools.ts:18: word: 'Edit' becomes 'NotebookEdit' (exit 1)
+    "Understand,Explore,Decide,Implement,Verify,Commit",
+    "pass,fail",
+    true,
+    "feat(auth): show $' price",
+    "feat/api-12-add-rate-limiting-to-login",
+    "feat/ログインを追加",
+    "",
+    "Explore",
+    "Commit",
+    "Verify",
+    "Verify",
+    "Running the tests",
+    "Using Edit",
+    "Running git status --short",
+    "feat",
+    "feat",
+    1,
+    "src,src/a.ts",
+    "src,src/a.ts",
+    "#b4833a",
+    "#b4833a",
+    "{\"number\":7,\"title\":\"Add x\",\"url\":\"u\",\"state\":\"OPEN\",\"review\":\"changes\",\"checks\":{\"pass\":1,\"fail\":2,\"pending\":1,\"skip\":1,\"failing\":[{\"name\":\"test\",\"link\":\"l1\"},{\"name\":\"deploy\",\"link\":\"l2\"}]}}",
+    "draft",
+    2,
+    undefined,
+    true,
+    1,
+    null,
+    null,
+    null,
+    "main",
+    "develop",
+    "",
+    "main",
+    "",
+    "a [31mb c|t "
+  ]
+
+tests/memory.test.tsx:
+(pass) imports resolve to repository files across languages, and a change reaches what depends on it [73.02ms]
+(pass) the named features keep up with files that come and go, and page names stay inside the memory folder [3.13ms]
+(pass) every feature fits the prompt on a line of its own, and a prompt recalls the features its words name [30.48ms]
+(pass) ESM .js specs, bare Dart and CSS imports, imports that leave the repository, and the longest memory key [51.35ms]
+(pass) the feature map layers what uses above what it uses, survives a cycle, and draws the work on it [71.56ms]
+(fail) each session maps the codebase into .cockpit, shows an edit's impact, tells Claude, and keeps history and Focus [3831.86ms]
+  AssertionError: expect(received).toEqual()
+  
+  Expected: ["src/a.ts"]
+  Received: []
+  
+  the engine reported:
+    test's fs.read hook was skipped: test: ENOENT
+  advice: a PromptHint drawing left out next(e). Every mod shares that site, so what the mods beneath draw there is hidden. To keep it, have the hook put await next(e) in its tree; if hiding it is meant, say so with ui.keepsBeneath().
+
+tests/multirepo.test.tsx:
+(pass) a folder of repos lists both, runs git in the first, and a hand pick switches [2381.97ms]
+(fail) an Edit in the other repo switches to it, unless one was picked by hand [1626.68ms]
+  AssertionError: expect(received).toContain()
+  
+  Expected: containing "/work2/web"
+  Received: []
+(pass) a plain repository behaves as before: no picker, git runs at its top folder [1684.18ms]
+(pass) with no repository, git init waits for you to choose the folder, runs there only, and the new repository is found [1848.48ms]
+(fail) a repository holding another lists both, itself first, and an Edit inside the inner one follows it [1743.09ms]
+  AssertionError: expect(received).toBe()
+  
+  Expected: "/mono/libs"
+  Received: "/mono"
+
+tests/options.test.tsx:
+(pass) a first run takes what the install screen chose, saves it, and says where to change it [2213.44ms]
+(pass) an upgrade keeps the settings it saved, whatever the options say, and is not greeted [1660.22ms]
+(pass) /config changing one field changes that one; a /cockpit choice of another stands [1721.97ms]
+(pass) the judges vote on haiku unless the setting mixes models in, seat by seat; an unknown setting is fast [1.81ms]
+(pass) settings an older version stored and this one no longer has are ignored, and not written back [1629.11ms]
+
+tests/pane.test.ts:
+(pass) /cockpit opens the pane, and a theme switch reopens it [1765.95ms]
+
+tests/pick.test.ts:
+(pass) the kind sets the start: thinking work stronger, docs lighter [62.30ms]
+(pass) light words step down, strong words step up, and say which [2.39ms]
+(pass) a long brief and many files step up; the ladder has ends [1.76ms]
+
+tests/pr-live.test.tsx:
+(pass) a pending check is read again every 30 s while the pane is placed, the row turns red by itself, and the run that finishes is read as finished [3108.71ms]
+(pass) a run that passes is read; nothing asked once the PR closes or the branch changes [2453.16ms]
+(pass) an unreadable answer from gh keeps being asked about [1874.66ms]
+(pass) after a push the row is read again although GitHub has not started the new run yet, so the run that starts late is still followed [2719.98ms]
+
+tests/prefs-sessions.test.tsx:
+(pass) changing one setting keeps the settings another session changed since [2380.01ms]
+
+tests/renders.test.tsx:
+(pass) every render draws on terminal, Focus on and off [4978.15ms]
+(pass) every render draws on desktop, Focus on and off [3324.60ms]
+
+tests/ring.test.tsx:
+(pass) the progress ring is well-formed text [89.31ms]
+
+tests/rules.test.tsx:
+(pass) hooks, permission rules and instructions change in their files, the rest of each file kept [112.10ms]
+(pass) the Rules tab adds, edits and deletes hooks, rules and instructions, and never writes a broken settings file [3716.76ms]
+(pass) MCP servers: every scope and state read, secrets never kept, and .mcp.json changed with the rest kept [6.73ms]
+(pass) the Rules tab lists the MCP servers of every scope, changes only .mcp.json, and never shows a secret or writes ~/.claude.json [2744.62ms]
+(pass) MCP servers: tokens in a target are masked, nearer servers win, Windows project keys match, and edits never reshape a server [7.62ms]
+(pass) skills: name, description and invocation read from the frontmatter, and the switch changes only its own line [76.52ms]
+(pass) the Rules tab lists each scope's skills and switches one between Claude loading it and /name only, writing only that SKILL.md [2243.97ms]
+(pass) only a SKILL.md the tab listed may be written [2.19ms]
+(pass) what loads every session: @imports followed as Claude Code does, and the figures added up [8.42ms]
+(pass) the Rules tab shows what loads every session, from the real files and their imports, and Call only takes a skill off the total [1805.85ms]
+(pass) the Rules tab never writes over a change made since it read the file [2444.67ms]
+
+tests/sizes.test.tsx:
+(pass) the band, the pane and the chat cards fit every width [19741.03ms]
+(pass) the Git tab's pull request fits every width, and draws pending and passing checks [2337.74ms]
+(pass) the Rules tab's startup load, MCP servers and skills fit every width [1639.89ms]
+(pass) a worktree agent's row fits every width, with its confirms [1784.52ms]
+(pass) the Tickets tab with its tickets fits every width [940.97ms]
+
+tests/subfolder.test.tsx:
+(pass) from a subfolder, a turn that changed files by any means is committed and pushed at the repository root [3014.24ms]
+
+tests/tabs.test.tsx:
+(pass) a tab's button reads what the tab shows, as /cockpit tab does: Agents asks the engine for its agents [2466.91ms]
+(pass) /cockpit tab with a word that is no tab leaves the open tab as it is [1466.79ms]
+(pass) a card in the chat opens the pane on its tab at once, and reads the tab after [1539.55ms]
+
+tests/theme-auto.test.tsx:
+(pass) Auto on a Mac in dark appearance draws the Black palette, whatever Claude Code's own theme started as [2348.78ms]
+(pass) Auto on a Mac in light appearance draws the White palette [1604.22ms]
+(pass) COLORFGBG, where the terminal sets it, wins over the system: a light background (15) draws White on a dark Mac [1415.57ms]
+(pass) with neither (not a Mac, no COLORFGBG) Auto keeps Claude Code's own theme keys [1442.82ms]
+
+tests/tickets.test.tsx:
+(pass) Jira: connect, pick the project, tick a ticket: the Git tab, the Overview and Claude know it; Explain names only real features [3210.35ms]
+(pass) a server that wants a sign-in says how to give it [1395.97ms]
+(pass) a Jira server the session is already signed in to is used as it is: Cockpit brings in none of its own [1465.19ms]
+(pass) /cockpit tickets connects, lists the projects, sets the project and lists its tickets, in words [1789.44ms]
+(pass) epics, stories, tasks and sub-tasks: each kind read from Jira, listed under the one it belongs to, and filtered by kind [1629.82ms]
+(pass) the tab names the account Jira says is signed in, and an empty Mine says whose it is [1551.70ms]
+(pass) what the servers answer is read leniently, and what is kept is checked [4.02ms]
+(pass) auto mode's check gives no verdict on a call: Cockpit says so once and puts the next such calls to the person [1318.55ms]
+
+tests/turn-fixes.test.tsx:
+(pass) a notebook edit and a multi-edit are file edits like Edit: an operation with its lines, the Implement step, the words [6.37ms]
+(pass) the main loop's MultiEdit counts as the turn's change: the memory follows it, its flow reaches Implement, and the testers start [2940.16ms]
+(pass) a turn's end closes the flow the turn started in, not the one a prompt sent meanwhile has opened [2132.99ms]
+(pass) a refused prompt leaves the running flow before it running, so its turn still ends it done [2194.87ms]
+(pass) /cockpit tab with a word that is no tab names the tabs and opens nothing [1885.15ms]
+(pass) a /cockpit sub-command that fails answers so instead of failing the command [1725.62ms]
+(pass) a measurement Cockpit cannot read still goes through to the engine [1651.08ms]
+(pass) the Activity tab's file list is read again when a turn ends, so a file the turn made is counted without reopening the tab [1906.15ms]
+(pass) a turn's end closes its own flow even when the next turn started before it was heard [1643.72ms]
+
+tests/turns.test.ts:
+(pass) a snapshot is built on a temporary index and stored under its ref, never touching the real index, tree or branches [8.95ms]
+(pass) undoing a turn restores what it changed or deleted, deletes what it created, and refuses when a file changed since [1.68ms]
+(pass) undoTurn takes away what the turn created (git clean, or restore when tracked) and the folders it emptied, then restores the rest; a later edit refuses [7.50ms]
+(pass) every turn is snapshot before Claude starts and after it ends, on the temporary index from the top folder [2306.35ms]
+(pass) only the newest 50 turns keep their snapshots, and no branch is touched [1574.47ms]
+(pass) outside a git repository no snapshot is taken [1602.23ms]
+(pass) Undo this turn asks first, then undoes the turn's files from its snapshots, and refuses when one changed since [2387.23ms]
+
+tests/view-fixes.test.tsx:
+(pass) the decision mode reads the same in the header, under the Overview, under the prompt and from /cockpit mode [2668.88ms]
+  advice: a PromptHint drawing left out next(e). Every mod shares that site, so what the mods beneath draw there is hidden. To keep it, have the hook put await next(e) in its tree; if hiding it is meant, say so with ui.keepsBeneath().
+(pass) a pull request's review and checks are worded the same on the Overview and the Git tab [1651.84ms]
+(pass) a context window 85% full is the theme's red on the Overview and in the band, Focus on or off; at 60% amber in all three [1667.51ms]
+(fail) the step number is the same on the Overview, in the band and on the spinner, a skipped step before it included [1327.41ms]
+  AssertionError: expect(received).toContain()
+  
+  Expected: containing "↷ Explore"
+  Received: "{\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\",\"paddingX\":1},\"children\":[{\"type\":\"Box\",\"props\":{\"justifyContent\":\"space-between\",\"flexWrap\":\"wrap\",\"columnGap\":1,\"alignItems\":\"center\",\"marginBottom\":0},\"children\":[{\"type\":\"Box\",\"props\":{\"gap\":1,\"flexShrink\":1,\"alignItems\":\"center\"},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"#b4833a\",\"bold\":true,\"size\":\"heading\"},\"children\":[\"Cockpit\"]}]},{\"type\":\"Box\",\"props\":{\"gap\":1,\"flexWrap\":\"wrap\",\"alignItems\":\"center\"},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"#b4833a\",\"wrap\":\"truncate-end\"},\"children\":[\"⎇ feat/x\"]},{\"type\":\"Text\",\"props\":{\"color\":\"subtle\"},\"children\":[\"Auto · judges decide\"]},{\"type\":\"Button\",\"props\":{\"key\":\"theme\",\"label\":\"◐\",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419115},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\"},\"children\":[\"◐\"]}]},{\"type\":\"Text\",\"props\":{\"backgroundColor\":\"#b4833a\",\"color\":\"inverseText\"},\"children\":[\" Running · 0:00 \"]}]}]},{\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\"},\"children\":[{\"type\":\"Box\",\"props\":{\"flexWrap\":\"wrap\",\"columnGap\":1,\"rowGap\":0},\"children\":[{\"type\":\"Button\",\"props\":{\"key\":\"tab-overview\",\"label\":\" Overview \",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419116},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"text\",\"bold\":true},\"children\":[\" Overview\"]},{\"type\":\"Text\",\"children\":[\" \"]},{\"type\":\"Text\"}]},{\"type\":\"Button\",\"props\":{\"key\":\"tab-files\",\"label\":\" Activity 1  \",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419117},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\",\"bold\":false},\"children\":[\" Activity\"]},{\"type\":\"Text\",\"props\":{\"color\":\"#a07a3c\"},\"children\":[\" 1 \"]},{\"type\":\"Text\",\"children\":[\" \"]}]},{\"type\":\"Button\",\"props\":{\"key\":\"tab-agents\",\"label\":\" Agents \",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419118},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\",\"bold\":false},\"children\":[\" Agents\"]},{\"type\":\"Text\",\"children\":[\" \"]},{\"type\":\"Text\"}]},{\"type\":\"Button\",\"props\":{\"key\":\"tab-git\",\"label\":\" Git \",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419119},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\",\"bold\":false},\"children\":[\" Git\"]},{\"type\":\"Text\",\"children\":[\" \"]},{\"type\":\"Text\"}]},{\"type\":\"Button\",\"props\":{\"key\":\"tab-rules\",\"label\":\" Rules \",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419120},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\",\"bold\":false},\"children\":[\" Rules\"]},{\"type\":\"Text\",\"children\":[\" \"]},{\"type\":\"Text\"}]},{\"type\":\"Button\",\"props\":{\"key\":\"tab-tickets\",\"label\":\" Tickets \",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419121},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\",\"bold\":false},\"children\":[\" Tickets\"]},{\"type\":\"Text\",\"children\":[\" \"]},{\"type\":\"Text\"}]}]},{\"type\":\"Text\",\"props\":{\"mono\":true},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"#b4833a\"},\"children\":[\"━━━━━━━━━━\",{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─\"]}]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─────────────\",{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─\"]}]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"────────\",{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─\"]}]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─────\",{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─\"]}]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"───────\",{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─\"]}]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─────────\"]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\"},\"children\":[\"─────────────────────────────────────────\"]}]}]},{\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\",\"gap\":1},\"children\":[{\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\",\"gap\":1},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"text\",\"bold\":true,\"wrap\":\"wrap\"},\"children\":[\"Editing a.txt · step 1 of 5 · $0.00 this session\"]},{\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\"}}]},{\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\"},\"children\":[{\"type\":\"Text\",\"props\":{\"size\":\"footnote\",\"bold\":true,\"wrap\":\"truncate-end\"},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\"},\"children\":[\"CODEBASE GUIDE\"]}]},{\"type\":\"Box\",\"props\":{\"columnGap\":1,\"alignItems\":\"center\",\"flexWrap\":\"wrap\"},\"children\":[{\"type\":\"Button\",\"props\":{\"key\":\"guide-explain\",\"label\":\"Explain this codebase\"},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419122}},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\",\"size\":\"footnote\"},\"children\":[\"Claude writes CODEBASE.md: what it is for, its layout, flow and approach\"]}]}]},{\"type\":\"Box\",\"props\":{\"flexDirection\":\"column\"},\"children\":[{\"type\":\"Text\",\"props\":{\"size\":\"footnote\",\"bold\":true,\"wrap\":\"truncate-end\"},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\"},\"children\":[\"STEPS\"]}]},{\"type\":\"Text\",\"props\":{\"color\":\"text\",\"bold\":true,\"wrap\":\"truncate-end\"},\"children\":[\"◌ Understand\"]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\",\"bold\":false,\"wrap\":\"truncate-end\"},\"children\":[\"· Explore\"]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\",\"bold\":false,\"wrap\":\"truncate-end\"},\"children\":[\"· Implement\"]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\",\"bold\":false,\"wrap\":\"truncate-end\"},\"children\":[\"· Verify\"]},{\"type\":\"Text\",\"props\":{\"color\":\"inactive\",\"bold\":false,\"wrap\":\"truncate-end\"},\"children\":[\"· Commit\"]}]},{\"type\":\"Button\",\"props\":{\"key\":\"fold-more\",\"label\":\"› More\",\"plain\":true},\"press\":{\"plugin\":\"cockpit\",\"handle\":669419123},\"children\":[{\"type\":\"Text\",\"props\":{\"color\":\"subtle\"},\"children\":[\"› More\"]}]}]}],\"part\":{\"plugin\":\"cockpit\"}}"
+(pass) a test case counts as passed when it passed or was fixed: one still running is no pass [1.20ms]
+(pass) the autopilot is named in the same words in the band as in the Overview's heading [1216.20ms]
+(pass) a section heading is drawn one way on every tab [1416.41ms]
+(pass) the drawings under Auto take a light ground on a light terminal and a dark one on a dark terminal [1.25ms]
+
+tests/work-changed.test.ts:
+(pass) what follows a change, per who made it and the Git settings [6.24ms]
+
+tests/worktrees.test.ts:
+(pass) a worktree's place, its changes and what will not apply are read from git's own output [5.67ms]
+(pass) pickIsolated takes only Claude Code's own new worktree for an agent: never one there before, held by another agent, made by Cockpit or by anyone else [1.62ms]
+(pass) ticked In its own worktree, an agent from the New agent form runs in a worktree Cockpit makes from HEAD on a branch of its own [2226.37ms]
+(pass) with the tick off, or no commit to start a worktree from, the agent runs in your tree, and a toast says why [1786.93ms]
+(pass) a start that is refused leaves no worktree or branch behind [1630.09ms]
+(pass) a pipeline's experts work in your tree whatever the tick says [1244.07ms]
+(pass) a worktree agent's row shows what it changed; Bring back and Remove each ask first, a clash changes nothing, and the branch is kept [1932.17ms]
+(pass) a worktree whose spawn event came before its start returned, and one deleted by hand, are still handled [1305.51ms]
+(pass) ticked, an agent runs in Claude Code's own worktree isolation through its isolated twin, and Cockpit finds that worktree [1168.22ms]
+(pass) a twin is shown as the agent it is, Rerun starts its twin again with no worktree of Cockpit's, and its base is the worktree's own [919.75ms]
+(pass) two twins started together each get their own worktree, a foreign one is left alone, and one that changed nothing shows no ghost [1196.89ms]
+(pass) an agent made now gets its twin at once, so it can run in a worktree of its own this session [514.87ms]
+(pass) a twin start that throws gives back its turn, so the next twin still starts; and a twin whose spawn came first still gets its worktree [661.83ms]
+
+ 243 pass
+ 11 fail
+Ran 254 tests across 39 files. [55.66s]

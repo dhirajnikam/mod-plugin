@@ -65,6 +65,9 @@ test('tested means a test after the last edit: times when the flow has them, els
   expect(isTested({ ...f, editAt: 30 })).toBe(false)
   expect(isTested({ ...f, reached: ['Verify', 'Implement'] })).toBe(false)
   expect(isTested({ ...f, reached: ['Implement', 'Verify'] })).toBe(true)
+  // The times survive the read from the file: an edit after the last test is untested there too
+  const later = [1, 2, 3].map(i => ({ ...flow(`e${i}`, i * H, { add: 1, v: true }), editAt: NOW - H / 2, testAt: NOW - H }))
+  expect(texts(later)[0]).toBe('3 of the last 3 changes had no test run after the edit')
 })
 
 test('a tool call stamps the running flow: an edit with editAt, a test run with testAt, anything else with neither', () => {
