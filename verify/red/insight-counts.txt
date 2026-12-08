@@ -1,206 +1,206 @@
 # made by 100x verify mutate
 # command: claude plugin test ./cockpit
-# defect: cockpit/hooks/flows/insight.ts:10 arithmetic: - becomes +
+# defect: cockpit/hooks/flows/insight.ts:13 word: 'number' becomes 'object'
 # exit: 1
-# digest: 884604cda6683a89
-FAIL  insight-counts. a planted defect made the check fail at cockpit/hooks/flows/insight.ts:10: arithmetic: - becomes + (exit 1)
-(pass) the connection map says who started each agent, and an agent from outside Cockpit is marked [2.07ms]
-(pass) slow work a press starts runs on after it: the press returns at once, one of each kind runs at a time, and the header names it [416.93ms]
-(pass) Cockpit's own experts started by Claude are not marked as from outside Cockpit; another plugin's agents and Claude's own are [165.31ms]
-
-tests/flow-lifecycle.test.ts:
-(pass) patchFlow targets the last flow, the last running one, or one by id [5.64ms]
-(pass) the flow reducers keep the flow and its mirror fields together [3.81ms]
-(pass) endedFlow closes the flow it names, even after the next flow began [2.56ms]
-(pass) the turn lifecycle pairs each turn with its own flow [55.46ms]
-(pass) a fresh registration starts with none of the last one's queued prompts, carry-on or open turns [1.74ms]
-(pass) an edit that lands while the flow opens still counts for the turn [0.85ms]
+# digest: 8143fdea4eda5811
+FAIL  insight-counts. a planted defect made the check fail at cockpit/hooks/flows/insight.ts:13: word: 'number' becomes 'object' (exit 1)
+(pass) an edit that lands while the flow opens still counts for the turn [1.07ms]
 
 tests/folds.test.tsx:
-(pass) every tab opens on its first lines with More folded, and each fold opens its own key [3005.43ms]
+(pass) every tab opens on its first lines with More folded, and each fold opens its own key [3037.29ms]
 
 tests/git-fixes.test.tsx:
-(pass) a change is a test change only when every file is a test file by the memory map's rule, not when a path merely holds "test" or "spec" [33.14ms]
-(pass) trunk is the repository's base when it is the only usual base branch: on it, no pull request is asked of gh [1958.50ms]
-(pass) the pull request a commit opens is asked of gh with prompts off, from the repository, like every other gh call [2239.43ms]
-(pass) a git refresh does not list the project; opening the Activity tab does, from the session folder [1553.36ms]
-(pass) answers gh could not give that a newer read has overtaken do not count toward giving up: the pending run is still asked after [3197.93ms]
+(pass) a change is a test change only when every file is a test file by the memory map's rule, not when a path merely holds "test" or "spec" [25.35ms]
+(pass) trunk is the repository's base when it is the only usual base branch: on it, no pull request is asked of gh [2080.76ms]
+(pass) the pull request a commit opens is asked of gh with prompts off, from the repository, like every other gh call [2224.88ms]
+(pass) a git refresh does not list the project; opening the Activity tab does, from the session folder [1602.74ms]
+(pass) answers gh could not give that a newer read has overtaken do not count toward giving up: the pending run is still asked after [3043.43ms]
 
 tests/git.test.tsx:
-(pass) the Git tab reads the repo and commits only the ticked files [2978.37ms]
-(pass) a failed push says why [1975.35ms]
-(pass) accounts come from and go to the machine: a token logs in with gh, push goes out as the account, Remove logs out [2561.14ms]
-(pass) a gh login added outside Cockpit, or a token that stopped working, shows when the Git tab is opened again [2034.49ms]
-(pass) the branch's pull request is read with gh when the Git tab opens, its checks only once gh finds one, and never on the base branch [2053.82ms]
-(pass) the pull request row survives what GitHub and gh can hand it: escapes in a title, gh failing, a closed PR, and reads answering out of order [2254.59ms]
-(pass) with no origin and no main, master or develop, the branch you are on is not taken for the base, and its PR is read [1829.53ms]
-(pass) a base set to the branch you are on, with no real base around, is let go on the next read; with no base a commit skips the PR and says why [2066.94ms]
+(pass) the Git tab reads the repo and commits only the ticked files [3084.43ms]
+(pass) a failed push says why [2024.32ms]
+(pass) accounts come from and go to the machine: a token logs in with gh, push goes out as the account, Remove logs out [2708.91ms]
+(pass) a gh login added outside Cockpit, or a token that stopped working, shows when the Git tab is opened again [1978.30ms]
+(pass) the branch's pull request is read with gh when the Git tab opens, its checks only once gh finds one, and never on the base branch [2004.45ms]
+(pass) the pull request row survives what GitHub and gh can hand it: escapes in a title, gh failing, a closed PR, and reads answering out of order [2278.81ms]
+(pass) with no origin and no main, master or develop, the branch you are on is not taken for the base, and its PR is read [1844.24ms]
+(pass) a base set to the branch you are on, with no real base around, is let go on the next read; with no base a commit skips the PR and says why [2369.78ms]
 
 tests/graph.test.ts:
-(pass) the commit graph draws as connected lane characters on the terminal [5.74ms]
+(pass) the commit graph draws as connected lane characters on the terminal [45.43ms]
 
 tests/insight.test.tsx:
-(pass) no finished work in the week says nothing: empty, running only, or all older than 7 days [39.21ms]
-(fail) the summary counts each task once, adds its lines and its time, ms first and else start to end [16.08ms]
+(pass) no finished work in the week says nothing: empty, running only, or all older than 7 days [3.77ms]
+(fail) the summary counts each task once, adds its lines and its time, ms first and else start to end [1.64ms]
   AssertionError: expect(received).toEqual()
   
   Expected: ["2 tasks with Claude · 21m · +15 −3"]
-  Received: ["2 tasks with Claude · 1436h 21m · +15 −3"]
-(pass) planted: 3 of 4 changes never reached Verify gives the Verify tip; when every change reached it, no tip [1.62ms]
-(pass) stopped and many-turn tasks give their tips, never more than two, and a markup task is counted but never named [2.18ms]
-(pass) the Overview shows This week from the history, on both surfaces, and its Run tests button starts the Verify pipeline [3688.24ms]
-(pass) with no history the Overview has no This week heading, and each Ask Claude button hands Claude its skill [2554.51ms]
-(pass) edges: exactly half the changes untested is worth saying; stopped tasks count only among the last ten [2.09ms]
+  Received: ["2 tasks with Claude · 2m · +15 −3"]
+(pass) planted: 3 of 4 changes never reached Verify gives the Verify tip; when every change reached it, no tip [1.31ms]
+(pass) stopped and many-turn tasks give their tips, never more than two, and a markup task is counted but never named [2.27ms]
+(fail) the Overview shows This week from the history, on both surfaces, and its Run tests button starts the Verify pipeline [2404.03ms]
+  AssertionError: expect(received).toContain()
+  
+  Expected: containing "3 tasks with Claude · 20m · +6 −3"
+  Received: "Cockpit\nrepo\n⎇ main\nAuto · judges decide\n◐\n Idle \nOverview\n\n\nActivity\n\n\nAgents\n\n\nGit\n\n\nRules\n\n\nTickets\n\n\n──────────────────────────────────────\nReady · step 1 of 5 · $0.00 this session\n\nCODEBASE GUIDE\n\nClaude writes CODEBASE.md: what it is for, its layout, flow and approach\nSTEPS\n· Understand\n· Explore\n· Implement\n· Verify\n· Commit\nTHIS WEEK\n  3 tasks with Claude · 3m · +6 −3\n→ \n3 of the last 3 changes never reached Verify\nRun tests now ›\nAsk Claude ›\nStatus\nStandup\n› More"
+  
+  the engine reported:
+    test's fs.read hook was skipped: test: ENOENT
+(pass) with no history the Overview has no This week heading, and each Ask Claude button hands Claude its skill [3326.99ms]
+(pass) edges: exactly half the changes untested is worth saying; stopped tasks count only among the last ten [27.86ms]
+(pass) a session that never read the history adds its work to the file instead of writing over earlier sessions [1891.81ms]
+(pass) a history someone edited by hand never throws, never shows NaN, text for a number, a split emoji or a control character [2.26ms]
+(pass) Ask Claude offers the two skills that fit the moment, and none mid-turn or while something waits on you [3.08ms]
 
 tests/judges-policy.test.ts:
-(pass) who answers a question, per mode [7.32ms]
-(pass) who answers the next-step box, per mode [56.47ms]
-(pass) a repeated claim of done, and the limits, per mode [2.18ms]
-(pass) the next cycle follows the turn, per mode [22.20ms]
+(pass) who answers a question, per mode [7.45ms]
+(pass) who answers the next-step box, per mode [3.15ms]
+(pass) a repeated claim of done, and the limits, per mode [54.44ms]
+(pass) the next cycle follows the turn, per mode [32.12ms]
 
 tests/logic.test.ts:
-(pass) patterns, flows, steps, judges and the pull request reader give what they should [136.59ms]
+(pass) patterns, flows, steps, judges and the pull request reader give what they should [50.71ms]
 
 tests/memory.test.tsx:
-(pass) imports resolve to repository files across languages, and a change reaches what depends on it [38.11ms]
-(pass) the named features keep up with files that come and go, and page names stay inside the memory folder [3.85ms]
-(pass) every feature fits the prompt on a line of its own, and a prompt recalls the features its words name [59.49ms]
-(pass) ESM .js specs, bare Dart and CSS imports, imports that leave the repository, and the longest memory key [2.69ms]
-(pass) the feature map layers what uses above what it uses, survives a cycle, and draws the work on it [48.38ms]
-(pass) each session maps the codebase into .cockpit, shows an edit's impact, tells Claude, and keeps history and Focus [6164.12ms]
+(pass) imports resolve to repository files across languages, and a change reaches what depends on it [42.41ms]
+(pass) the named features keep up with files that come and go, and page names stay inside the memory folder [80.30ms]
+(pass) every feature fits the prompt on a line of its own, and a prompt recalls the features its words name [4.73ms]
+(pass) ESM .js specs, bare Dart and CSS imports, imports that leave the repository, and the longest memory key [3.54ms]
+(pass) the feature map layers what uses above what it uses, survives a cycle, and draws the work on it [101.81ms]
+(pass) each session maps the codebase into .cockpit, shows an edit's impact, tells Claude, and keeps history and Focus [5870.02ms]
   advice: a PromptHint drawing left out next(e). Every mod shares that site, so what the mods beneath draw there is hidden. To keep it, have the hook put await next(e) in its tree; if hiding it is meant, say so with ui.keepsBeneath().
 
 tests/multirepo.test.tsx:
-(pass) a folder of repos lists both, runs git in the first, and a hand pick switches [2531.76ms]
-(pass) an Edit in the other repo switches to it, unless one was picked by hand [2201.58ms]
-(pass) a plain repository behaves as before: no picker, git runs at its top folder [1680.72ms]
-(pass) with no repository, git init waits for you to choose the folder, runs there only, and the new repository is found [1795.17ms]
-(pass) a repository holding another lists both, itself first, and an Edit inside the inner one follows it [1774.91ms]
+(pass) a folder of repos lists both, runs git in the first, and a hand pick switches [2610.63ms]
+(pass) an Edit in the other repo switches to it, unless one was picked by hand [2230.69ms]
+(pass) a plain repository behaves as before: no picker, git runs at its top folder [1726.97ms]
+(pass) with no repository, git init waits for you to choose the folder, runs there only, and the new repository is found [1783.27ms]
+(pass) a repository holding another lists both, itself first, and an Edit inside the inner one follows it [1894.93ms]
 
 tests/options.test.tsx:
-(pass) a first run takes what the install screen chose, saves it, and says where to change it [2194.68ms]
-(pass) an upgrade keeps the settings it saved, whatever the options say, and is not greeted [1566.44ms]
-(pass) /config changing one field changes that one; a /cockpit choice of another stands [1761.55ms]
-(pass) the judges vote on haiku unless the setting mixes models in, seat by seat; an unknown setting is fast [1.65ms]
-(pass) settings an older version stored and this one no longer has are ignored, and not written back [1637.52ms]
+(pass) a first run takes what the install screen chose, saves it, and says where to change it [2443.27ms]
+(pass) an upgrade keeps the settings it saved, whatever the options say, and is not greeted [1587.95ms]
+(pass) /config changing one field changes that one; a /cockpit choice of another stands [1773.22ms]
+(pass) the judges vote on haiku unless the setting mixes models in, seat by seat; an unknown setting is fast [1.67ms]
+(pass) settings an older version stored and this one no longer has are ignored, and not written back [1484.42ms]
 
 tests/pane.test.ts:
-(pass) /cockpit opens the pane, and a theme switch reopens it [1889.47ms]
+(pass) /cockpit opens the pane, and a theme switch reopens it [2187.11ms]
 
 tests/pick.test.ts:
-(pass) the kind sets the start: thinking work stronger, docs lighter [4.97ms]
-(pass) light words step down, strong words step up, and say which [11.77ms]
-(pass) a long brief and many files step up; the ladder has ends [1.42ms]
+(pass) the kind sets the start: thinking work stronger, docs lighter [5.82ms]
+(pass) light words step down, strong words step up, and say which [1.75ms]
+(pass) a long brief and many files step up; the ladder has ends [141.29ms]
 
 tests/pr-live.test.tsx:
-(pass) a pending check is read again every 30 s while the pane is placed, the row turns red by itself, and the run that finishes is read as finished [2998.11ms]
-(pass) a run that passes is read; nothing asked once the PR closes or the branch changes [2376.09ms]
-(pass) an unreadable answer from gh keeps being asked about [1696.58ms]
-(pass) after a push the row is read again although GitHub has not started the new run yet, so the run that starts late is still followed [2349.50ms]
+(pass) a pending check is read again every 30 s while the pane is placed, the row turns red by itself, and the run that finishes is read as finished [3047.50ms]
+(pass) a run that passes is read; nothing asked once the PR closes or the branch changes [2397.95ms]
+(pass) an unreadable answer from gh keeps being asked about [1698.87ms]
+(pass) after a push the row is read again although GitHub has not started the new run yet, so the run that starts late is still followed [2544.85ms]
 
 tests/prefs-sessions.test.tsx:
-(pass) changing one setting keeps the settings another session changed since [2174.66ms]
+(pass) changing one setting keeps the settings another session changed since [2321.68ms]
 
 tests/renders.test.tsx:
-(pass) every render draws on terminal, Focus on and off [4828.38ms]
-(pass) every render draws on desktop, Focus on and off [3351.06ms]
+(pass) every render draws on terminal, Focus on and off [4826.93ms]
+(pass) every render draws on desktop, Focus on and off [3139.43ms]
 
 tests/ring.test.tsx:
-(pass) the progress ring is well-formed text [10.26ms]
+(pass) the progress ring is well-formed text [105.92ms]
 
 tests/rules.test.tsx:
-(pass) hooks, permission rules and instructions change in their files, the rest of each file kept [8.69ms]
-(pass) the Rules tab adds, edits and deletes hooks, rules and instructions, and never writes a broken settings file [3284.43ms]
-(pass) MCP servers: every scope and state read, secrets never kept, and .mcp.json changed with the rest kept [6.33ms]
-(pass) the Rules tab lists the MCP servers of every scope, changes only .mcp.json, and never shows a secret or writes ~/.claude.json [2619.52ms]
-(pass) MCP servers: tokens in a target are masked, nearer servers win, Windows project keys match, and edits never reshape a server [8.10ms]
-(pass) skills: name, description and invocation read from the frontmatter, and the switch changes only its own line [108.54ms]
-(pass) the Rules tab lists each scope's skills and switches one between Claude loading it and /name only, writing only that SKILL.md [2151.31ms]
-(pass) only a SKILL.md the tab listed may be written [8.04ms]
-(pass) what loads every session: @imports followed as Claude Code does, and the figures added up [18.26ms]
-(pass) the Rules tab shows what loads every session, from the real files and their imports, and Call only takes a skill off the total [2100.45ms]
-(pass) the Rules tab never writes over a change made since it read the file [2452.91ms]
+(pass) hooks, permission rules and instructions change in their files, the rest of each file kept [81.07ms]
+(pass) the Rules tab adds, edits and deletes hooks, rules and instructions, and never writes a broken settings file [3186.74ms]
+(pass) MCP servers: every scope and state read, secrets never kept, and .mcp.json changed with the rest kept [12.40ms]
+(pass) the Rules tab lists the MCP servers of every scope, changes only .mcp.json, and never shows a secret or writes ~/.claude.json [2619.42ms]
+(pass) MCP servers: tokens in a target are masked, nearer servers win, Windows project keys match, and edits never reshape a server [8.91ms]
+(pass) skills: name, description and invocation read from the frontmatter, and the switch changes only its own line [26.14ms]
+(pass) the Rules tab lists each scope's skills and switches one between Claude loading it and /name only, writing only that SKILL.md [2646.33ms]
+(pass) only a SKILL.md the tab listed may be written [3.07ms]
+(pass) what loads every session: @imports followed as Claude Code does, and the figures added up [7.43ms]
+(pass) the Rules tab shows what loads every session, from the real files and their imports, and Call only takes a skill off the total [1864.96ms]
+(pass) the Rules tab never writes over a change made since it read the file [2439.42ms]
 
 tests/sizes.test.tsx:
-(pass) the band, the pane and the chat cards fit every width [19433.88ms]
-(pass) the Git tab's pull request fits every width, and draws pending and passing checks [2291.15ms]
-(pass) the Rules tab's startup load, MCP servers and skills fit every width [1546.84ms]
-(pass) a worktree agent's row fits every width, with its confirms [1832.98ms]
-(pass) the Tickets tab with its tickets fits every width [915.98ms]
+(pass) the band, the pane and the chat cards fit every width [19596.25ms]
+(pass) the Git tab's pull request fits every width, and draws pending and passing checks [2375.63ms]
+(pass) the Rules tab's startup load, MCP servers and skills fit every width [1543.44ms]
+(pass) a worktree agent's row fits every width, with its confirms [1817.11ms]
+(pass) the Tickets tab with its tickets fits every width [898.18ms]
 
 tests/subfolder.test.tsx:
-(pass) from a subfolder, a turn that changed files by any means is committed and pushed at the repository root [2940.37ms]
+(pass) from a subfolder, a turn that changed files by any means is committed and pushed at the repository root [2781.48ms]
 
 tests/tabs.test.tsx:
-(pass) a tab's button reads what the tab shows, as /cockpit tab does: Agents asks the engine for its agents [2135.11ms]
-(pass) /cockpit tab with a word that is no tab leaves the open tab as it is [1594.24ms]
-(pass) a card in the chat opens the pane on its tab at once, and reads the tab after [1468.31ms]
+(pass) a tab's button reads what the tab shows, as /cockpit tab does: Agents asks the engine for its agents [2139.81ms]
+(pass) /cockpit tab with a word that is no tab leaves the open tab as it is [1531.87ms]
+(pass) a card in the chat opens the pane on its tab at once, and reads the tab after [1586.13ms]
 
 tests/theme-auto.test.tsx:
-(pass) Auto on a Mac in dark appearance draws the Black palette, whatever Claude Code's own theme started as [2305.78ms]
-(pass) Auto on a Mac in light appearance draws the White palette [1694.38ms]
-(pass) COLORFGBG, where the terminal sets it, wins over the system: a light background (15) draws White on a dark Mac [1761.44ms]
-(pass) with neither (not a Mac, no COLORFGBG) Auto keeps Claude Code's own theme keys [1513.03ms]
+(pass) Auto on a Mac in dark appearance draws the Black palette, whatever Claude Code's own theme started as [2284.88ms]
+(pass) Auto on a Mac in light appearance draws the White palette [1694.12ms]
+(pass) COLORFGBG, where the terminal sets it, wins over the system: a light background (15) draws White on a dark Mac [1467.67ms]
+(pass) with neither (not a Mac, no COLORFGBG) Auto keeps Claude Code's own theme keys [1559.83ms]
 
 tests/tickets.test.tsx:
-(pass) Jira: connect, pick the project, tick a ticket: the Git tab, the Overview and Claude know it; Explain names only real features [3129.54ms]
-(pass) a server that wants a sign-in says how to give it [1610.24ms]
-(pass) a Jira server the session is already signed in to is used as it is: Cockpit brings in none of its own [1648.28ms]
-(pass) /cockpit tickets connects, lists the projects, sets the project and lists its tickets, in words [1777.26ms]
-(pass) epics, stories, tasks and sub-tasks: each kind read from Jira, listed under the one it belongs to, and filtered by kind [1561.24ms]
-(pass) the tab names the account Jira says is signed in, and an empty Mine says whose it is [1402.46ms]
-(pass) what the servers answer is read leniently, and what is kept is checked [5.02ms]
-(pass) auto mode's check gives no verdict on a call: Cockpit says so once and puts the next such calls to the person [1257.89ms]
+(pass) Jira: connect, pick the project, tick a ticket: the Git tab, the Overview and Claude know it; Explain names only real features [3219.06ms]
+(pass) a server that wants a sign-in says how to give it [1502.88ms]
+(pass) a Jira server the session is already signed in to is used as it is: Cockpit brings in none of its own [1562.39ms]
+(pass) /cockpit tickets connects, lists the projects, sets the project and lists its tickets, in words [1762.21ms]
+(pass) epics, stories, tasks and sub-tasks: each kind read from Jira, listed under the one it belongs to, and filtered by kind [1666.58ms]
+(pass) the tab names the account Jira says is signed in, and an empty Mine says whose it is [1369.81ms]
+(pass) what the servers answer is read leniently, and what is kept is checked [17.75ms]
+(pass) auto mode's check gives no verdict on a call: Cockpit says so once and puts the next such calls to the person [1191.30ms]
 
 tests/turn-fixes.test.tsx:
-(pass) a notebook edit and a multi-edit are file edits like Edit: an operation with its lines, the Implement step, the words [5.43ms]
-(pass) the main loop's MultiEdit counts as the turn's change: the memory follows it, its flow reaches Implement, and the testers start [3214.25ms]
-(pass) a turn's end closes the flow the turn started in, not the one a prompt sent meanwhile has opened [2381.50ms]
-(pass) a refused prompt leaves the running flow before it running, so its turn still ends it done [2279.38ms]
-(pass) /cockpit tab with a word that is no tab names the tabs and opens nothing [1734.23ms]
-(pass) a /cockpit sub-command that fails answers so instead of failing the command [1808.18ms]
-(pass) a measurement Cockpit cannot read still goes through to the engine [1419.54ms]
-(pass) the Activity tab's file list is read again when a turn ends, so a file the turn made is counted without reopening the tab [1864.34ms]
-(pass) a turn's end closes its own flow even when the next turn started before it was heard [1483.53ms]
+(pass) a notebook edit and a multi-edit are file edits like Edit: an operation with its lines, the Implement step, the words [5.50ms]
+(pass) the main loop's MultiEdit counts as the turn's change: the memory follows it, its flow reaches Implement, and the testers start [3069.45ms]
+(pass) a turn's end closes the flow the turn started in, not the one a prompt sent meanwhile has opened [2142.59ms]
+(pass) a refused prompt leaves the running flow before it running, so its turn still ends it done [2139.45ms]
+(pass) /cockpit tab with a word that is no tab names the tabs and opens nothing [1944.07ms]
+(pass) a /cockpit sub-command that fails answers so instead of failing the command [1787.37ms]
+(pass) a measurement Cockpit cannot read still goes through to the engine [1551.87ms]
+(pass) the Activity tab's file list is read again when a turn ends, so a file the turn made is counted without reopening the tab [1873.70ms]
+(pass) a turn's end closes its own flow even when the next turn started before it was heard [1598.74ms]
 
 tests/turns.test.ts:
-(pass) a snapshot is built on a temporary index and stored under its ref, never touching the real index, tree or branches [103.07ms]
-(pass) undoing a turn restores what it changed or deleted, deletes what it created, and refuses when a file changed since [1.43ms]
-(pass) undoTurn takes away what the turn created (git clean, or restore when tracked) and the folders it emptied, then restores the rest; a later edit refuses [5.58ms]
-(pass) every turn is snapshot before Claude starts and after it ends, on the temporary index from the top folder [2510.47ms]
-(pass) only the newest 50 turns keep their snapshots, and no branch is touched [1657.56ms]
-(pass) outside a git repository no snapshot is taken [1582.76ms]
-(pass) Undo this turn asks first, then undoes the turn's files from its snapshots, and refuses when one changed since [2351.93ms]
+(pass) a snapshot is built on a temporary index and stored under its ref, never touching the real index, tree or branches [95.07ms]
+(pass) undoing a turn restores what it changed or deleted, deletes what it created, and refuses when a file changed since [1.81ms]
+(pass) undoTurn takes away what the turn created (git clean, or restore when tracked) and the folders it emptied, then restores the rest; a later edit refuses [40.47ms]
+(pass) every turn is snapshot before Claude starts and after it ends, on the temporary index from the top folder [2289.52ms]
+(pass) only the newest 50 turns keep their snapshots, and no branch is touched [1640.13ms]
+(pass) outside a git repository no snapshot is taken [1532.58ms]
+(pass) Undo this turn asks first, then undoes the turn's files from its snapshots, and refuses when one changed since [2424.09ms]
 
 tests/view-fixes.test.tsx:
-(pass) the decision mode reads the same in the header, under the Overview, under the prompt and from /cockpit mode [2695.23ms]
+(pass) the decision mode reads the same in the header, under the Overview, under the prompt and from /cockpit mode [2726.86ms]
   advice: a PromptHint drawing left out next(e). Every mod shares that site, so what the mods beneath draw there is hidden. To keep it, have the hook put await next(e) in its tree; if hiding it is meant, say so with ui.keepsBeneath().
-(pass) a pull request's review and checks are worded the same on the Overview and the Git tab [1680.20ms]
-(pass) a context window 85% full is the theme's red on the Overview and in the band, Focus on or off; at 60% amber in all three [1432.34ms]
-(pass) the step number is the same on the Overview, in the band and on the spinner, a skipped step before it included [1226.84ms]
-(pass) a test case counts as passed when it passed or was fixed: one still running is no pass [2.65ms]
-(pass) the autopilot is named in the same words in the band as in the Overview's heading [1231.60ms]
-(pass) a section heading is drawn one way on every tab [1373.16ms]
-(pass) the drawings under Auto take a light ground on a light terminal and a dark one on a dark terminal [1.19ms]
+(pass) a pull request's review and checks are worded the same on the Overview and the Git tab [1803.40ms]
+(pass) a context window 85% full is the theme's red on the Overview and in the band, Focus on or off; at 60% amber in all three [1466.76ms]
+(pass) the step number is the same on the Overview, in the band and on the spinner, a skipped step before it included [1278.18ms]
+(pass) a test case counts as passed when it passed or was fixed: one still running is no pass [1.70ms]
+(pass) the autopilot is named in the same words in the band as in the Overview's heading [1243.08ms]
+(pass) a section heading is drawn one way on every tab [1319.30ms]
+(pass) the drawings under Auto take a light ground on a light terminal and a dark one on a dark terminal [1.13ms]
 
 tests/work-changed.test.ts:
-(pass) what follows a change, per who made it and the Git settings [47.97ms]
+(pass) what follows a change, per who made it and the Git settings [56.76ms]
 
 tests/worktrees.test.ts:
-(pass) a worktree's place, its changes and what will not apply are read from git's own output [5.59ms]
-(pass) pickIsolated takes only Claude Code's own new worktree for an agent: never one there before, held by another agent, made by Cockpit or by anyone else [1.61ms]
-(pass) ticked In its own worktree, an agent from the New agent form runs in a worktree Cockpit makes from HEAD on a branch of its own [2229.29ms]
-(pass) with the tick off, or no commit to start a worktree from, the agent runs in your tree, and a toast says why [1830.57ms]
-(pass) a start that is refused leaves no worktree or branch behind [1328.95ms]
-(pass) a pipeline's experts work in your tree whatever the tick says [1190.78ms]
-(pass) a worktree agent's row shows what it changed; Bring back and Remove each ask first, a clash changes nothing, and the branch is kept [1743.39ms]
-(pass) a worktree whose spawn event came before its start returned, and one deleted by hand, are still handled [1208.34ms]
-(pass) ticked, an agent runs in Claude Code's own worktree isolation through its isolated twin, and Cockpit finds that worktree [1185.32ms]
-(pass) a twin is shown as the agent it is, Rerun starts its twin again with no worktree of Cockpit's, and its base is the worktree's own [858.82ms]
-(pass) two twins started together each get their own worktree, a foreign one is left alone, and one that changed nothing shows no ghost [1115.45ms]
-(pass) an agent made now gets its twin at once, so it can run in a worktree of its own this session [509.18ms]
-(pass) a twin start that throws gives back its turn, so the next twin still starts; and a twin whose spawn came first still gets its worktree [686.57ms]
+(pass) a worktree's place, its changes and what will not apply are read from git's own output [6.86ms]
+(pass) pickIsolated takes only Claude Code's own new worktree for an agent: never one there before, held by another agent, made by Cockpit or by anyone else [113.62ms]
+(pass) ticked In its own worktree, an agent from the New agent form runs in a worktree Cockpit makes from HEAD on a branch of its own [2268.30ms]
+(pass) with the tick off, or no commit to start a worktree from, the agent runs in your tree, and a toast says why [1650.19ms]
+(pass) a start that is refused leaves no worktree or branch behind [1331.36ms]
+(pass) a pipeline's experts work in your tree whatever the tick says [1154.52ms]
+(pass) a worktree agent's row shows what it changed; Bring back and Remove each ask first, a clash changes nothing, and the branch is kept [1904.83ms]
+(pass) a worktree whose spawn event came before its start returned, and one deleted by hand, are still handled [1200.27ms]
+(pass) ticked, an agent runs in Claude Code's own worktree isolation through its isolated twin, and Cockpit finds that worktree [1195.98ms]
+(pass) a twin is shown as the agent it is, Rerun starts its twin again with no worktree of Cockpit's, and its base is the worktree's own [881.40ms]
+(pass) two twins started together each get their own worktree, a foreign one is left alone, and one that changed nothing shows no ghost [1090.01ms]
+(pass) an agent made now gets its twin at once, so it can run in a worktree of its own this session [477.19ms]
+(pass) a twin start that throws gives back its turn, so the next twin still starts; and a twin whose spawn came first still gets its worktree [607.77ms]
 
- 243 pass
- 1 fail
-Ran 244 tests across 39 files. [54.10s]
+ 245 pass
+ 2 fail
+Ran 247 tests across 39 files. [55.11s]

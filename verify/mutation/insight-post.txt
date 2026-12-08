@@ -1,14 +1,16 @@
 $ claude plugin test ./cockpit
 mutate insight-post
 files cockpit/hooks/flows/insight.ts
-planted 12 of 75 possible edits (sampled, seed 1, at most 12).
-killed    11. The check failed on a planted defect.
-survived  1. The check passed with the defect in place.
+planted 12 of 141 possible edits (sampled, seed 1, at most 12).
+killed    9. The check failed on a planted defect.
+survived  3. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     11 of 12 caught of the defects that ran, 91.7%.
+score     9 of 12 caught of the defects that ran, 75%.
 
 survivors. Each is a defect the check did not notice.
-  cockpit/hooks/flows/insight.ts:49  number: 1 becomes 0
+  cockpit/hooks/flows/insight.ts:41  operand: delete || typeof f !== 'object'
+  cockpit/hooks/flows/insight.ts:52  number: 0 becomes 1
+  cockpit/hooks/flows/insight.ts:64  number: 1 becomes 0
 
 next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
@@ -18,15 +20,15 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  killed    cockpit/hooks/flows/insight.ts:10  arithmetic: - becomes +. exit 1
-  killed    cockpit/hooks/flows/insight.ts:24  operand: delete && now - f.startedAt < WEEK. exit 1
-  killed    cockpit/hooks/flows/insight.ts:24  compare: !== becomes ===. exit 1
-  killed    cockpit/hooks/flows/insight.ts:24  logic: && becomes ||. exit 1
-  killed    cockpit/hooks/flows/insight.ts:33  number: 0 becomes 1. exit 1
-  killed    cockpit/hooks/flows/insight.ts:39  operand: delete changes.length >= 3 &&. exit 1
-  killed    cockpit/hooks/flows/insight.ts:39  number: 2 becomes 3. exit 1
-  killed    cockpit/hooks/flows/insight.ts:39  compare: >= becomes >. exit 1
-  killed    cockpit/hooks/flows/insight.ts:41  number: 10 becomes 11. exit 1
-  killed    cockpit/hooks/flows/insight.ts:45  number: 3 becomes 4. exit 1
-  survived  cockpit/hooks/flows/insight.ts:49  number: 1 becomes 0
-  killed    cockpit/hooks/flows/insight.ts:52  number: 0 becomes 1. exit 1
+  killed    cockpit/hooks/flows/insight.ts:13  word: 'number' becomes 'object'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:34  number: 60 becomes 61. exit 1
+  survived  cockpit/hooks/flows/insight.ts:41  operand: delete || typeof f !== 'object'
+  killed    cockpit/hooks/flows/insight.ts:42  word: 'aborted' becomes 'object'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:42  word: 'aborted' becomes 'Verify'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:42  arithmetic: - becomes +. exit 1
+  killed    cockpit/hooks/flows/insight.ts:49  condition: !week.length becomes false. exit 1
+  survived  cockpit/hooks/flows/insight.ts:52  number: 0 becomes 1
+  killed    cockpit/hooks/flows/insight.ts:56  compare: > becomes >=. exit 1
+  killed    cockpit/hooks/flows/insight.ts:57  word: 'Verify' becomes 'string'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:58  compare: >= becomes >. exit 1
+  survived  cockpit/hooks/flows/insight.ts:64  number: 1 becomes 0
