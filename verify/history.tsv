@@ -97,3 +97,11 @@ ts	id	event	commit	hash	note	result
 2026-12-08T21:21:16Z	test-signal	run	a21b3a7	300ebe799a56284c	exit 0, 16.9 s	holds
 2026-12-08T21:21:33Z	history-keep	run	a21b3a7	fa9b466a5129f7aa	exit 0, 17.2 s	holds
 2026-12-08T21:21:50Z	tested-after-verify	run	a21b3a7	69bccd3cfe15fbda	exit 0, 17.2 s	holds
+2026-12-08T21:47:47Z	history-keep	sync	be6a33e	fa9b466a5129f7aa	round 9: unreadable runs left out of the count, folder guards, heredocs, more runners, 0.18.0	holds
+2026-12-08T21:47:47Z	tested-after-verify	sync	be6a33e	69bccd3cfe15fbda	round 9: unreadable runs left out of the count, folder guards, heredocs, more runners, 0.18.0	holds
+2026-12-08T21:47:47Z	insight-post	run	be6a33e	e82562cdd24705d0	exit 0, 17.2 s	holds
+2026-12-08T21:48:04Z	insight-counts	run	be6a33e	e82562cdd24705d0	exit 0, 17.1 s	holds
+2026-12-08T21:48:22Z	insight-input	run	be6a33e	e82562cdd24705d0	exit 0, 16.8 s	holds
+2026-12-08T21:48:38Z	test-signal	run	be6a33e	ce2a4db02fb1e838	exit 0, 17.5 s	holds
+2026-12-08T21:48:56Z	history-keep	run	be6a33e	fa9b466a5129f7aa	exit 0, 17 s	holds
+2026-12-08T21:49:13Z	tested-after-verify	run	be6a33e	69bccd3cfe15fbda	exit 0, 17.2 s	holds
