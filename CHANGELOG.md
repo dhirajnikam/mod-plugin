@@ -25,12 +25,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `make check`, `mvn verify`, `python manage.py test` and the like) or a test script, in any part of a chain. Naming
   "test" no longer does: `grep test`, `mkdir tests`, `npm install -D jest`, `export NODE_ENV=test`, and `npm ci` is an
   install. Steps, the spinner and the Overview all go by it. A run passed only when its exit is its own: piped on,
-  after `||` or in the background, it proves nothing.
+  after `||` or in the background, it proves nothing, and the tip says how many changes had such a run.
 
 ### Fixed
 - `.cockpit/history.json` is no longer written over by a session that never read it (its start hook skipped by
-  another plugin, or a failed read): every save adds to what the file holds, and a file that does not parse is left
-  as it is. A read that fails writes nothing; a file that is not a history is kept aside as
+  another plugin, or a failed read): every save adds to what the file holds. A read that fails writes nothing; a file that is not a history is kept aside as
   `history.broken-<time>.json` and its backup (`history.bak.json`, written after each save) takes its place, with a
   toast. Before, such a session kept only its own tasks and lost every earlier session's.
 

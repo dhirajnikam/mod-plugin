@@ -23,7 +23,7 @@ const cut = (s: string, n: number) => {
 }
 // A flow as read from the file: its fields of the right kinds, its task on one line with no control characters
 const clean = (f: Flow): Flow => {
-  const { editAt, testAt, ...rest } = f
+  const { editAt, testAt, blindAt, ...rest } = f
   return {
     ...rest,
     // Direction overrides (U+202A-202E, U+2066-2069) could make a task's text read backwards in the pane
@@ -34,6 +34,7 @@ const clean = (f: Flow): Flow => {
     ...(f.turns !== undefined ? { turns: num(f.turns, 999) } : {}),
     ...(typeof editAt === 'number' ? { editAt } : {}),
     ...(typeof testAt === 'number' ? { testAt } : {}),
+    ...(typeof blindAt === 'number' ? { blindAt } : {}),
   }
 }
 
@@ -82,8 +83,12 @@ export function insights(flows: unknown[], now: number): Week | null {
   // Changes with no passing test run that Cockpit saw after the edit: the last ten changes, worth saying at half or more of at least three
   // Cockpit's own asks wrote notes no test covers: not changes either
   const changes = work.filter(f => isChange(f) && !isOwnAsk(f.task)).slice(-10)
-  const untested = changes.filter(f => !isTested(f)).length
-  if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `Cockpit saw no passing test run after ${untested} of the last ${changes.length} changes`, act: 'run the tests', action: 'verify' })
+  const missed = changes.filter(f => !isTested(f))
+  const untested = missed.length
+  // Those with a test run after the edit that Cockpit could not read: the reason, so the number reads as Cockpit's eyes
+  const blind = missed.filter(f => typeof f.blindAt === 'number' && f.blindAt >= f.editAt!).length
+  const why = blind ? `; ${blind === untested ? 'all of them' : blind} had tests run piped or in the background, which Cockpit cannot read` : ''
+  if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `Cockpit saw no passing test run after ${untested} of the last ${changes.length} changes${why}`, act: 'run the tests', action: 'verify' })
   // Tasks stopped part way, of the last ten
   const last = week.slice(-10)
   const stopped = last.filter(f => f.status === 'aborted').length
@@ -93,7 +98,7 @@ export function insights(flows: unknown[], now: number): Week | null {
   if (long.length >= 2) {
     const named = long.filter(f => f.task)
     const most = named.length ? named.reduce((a, f) => ((f.turns ?? 1) > (a.turns ?? 1) ? f : a)) : undefined
-    tips.push({ text: `${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''}`, act: 'before the next big ask, /cockpit flow plan' })
+    tips.push({ text: `${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''}`, act: 'start the next big ask in plan mode' })
   }
   // Every tip that clears its bar: the pane drops the hidden ones, then shows two at most
   return { summary, tips }

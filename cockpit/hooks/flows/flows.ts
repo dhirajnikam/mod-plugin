@@ -206,7 +206,12 @@ export function testedAll(s: Ph, at: number): Partial<Ph> {
 export function testedRunning(s: Ph, at: number): Partial<Ph> {
   return { flows: patchFlow(s.flows, 'running', f => (typeof f.editAt === 'number' && f.editAt <= at ? { testAt: at } : {})) }
 }
-function markAll(s: Ph, at: number, key: 'testAt'): Partial<Ph> {
+// A test run passed or failed out of Cockpit's sight at `at` (piped on, in the background): the tip says so for changes
+// before it
+export function blindRun(s: Ph, at: number): Partial<Ph> {
+  return markAll(s, at, 'blindAt')
+}
+function markAll(s: Ph, at: number, key: 'testAt' | 'blindAt'): Partial<Ph> {
   const mark = (f: Flow) => (typeof f.editAt === 'number' && f.editAt <= at && (f[key] ?? 0) < at ? { ...f, [key]: at } : f)
   return { past: s.past.map(mark), flows: s.flows.map(mark) }
 }

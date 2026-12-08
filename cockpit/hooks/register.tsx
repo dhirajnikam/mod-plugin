@@ -154,7 +154,7 @@ export const register: Register = (on, options) => {
     if (r.deny || r.isError) {
       await sawRefusal($, e.tool, r)
       await toolFailed($, e.tool, r.deny, r.result, now)
-      // A test run that failed is a verdict: changes an earlier run could not judge count again
+      // A test run that failed: the tip's pending ask says so
       if (e.tool === 'Bash' && !r.deny) await testRunFailed($, input)
       return r
     }

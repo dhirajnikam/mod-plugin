@@ -211,6 +211,8 @@ export type Flow = {
   // (a test command of the main loop or a subagent whose exit was its own): testAt at or after editAt is "tested"
   editAt?: number
   testAt?: number
+  // When a test run Cockpit could not read (piped on, in the background) last ran after it
+  blindAt?: number
 }
 
 export type PlanItem = { id: string; text: string; st: 'pending' | 'in_progress' | 'completed' }

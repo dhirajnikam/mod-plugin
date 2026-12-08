@@ -36,27 +36,29 @@ test('a test run is what runs, never the word: runners, sub-commands, monorepo f
     expect([c, isTestRun(c)]).toEqual([c, true])
   for (const c of ['grep -rn test src', 'ls tests', 'cat test.log', 'echo test', 'git checkout -b test-branch', 'npx tsc --noEmit', 'npm run lint', 'find . -name test', 'cat tests/x', 'rg test', 'mkdir tests', 'npm install -D jest', 'export NODE_ENV=test', 'curl http://localhost:3000/test', 'npm ci', 'jest --version', 'pytest --collect-only', 'npx jest --listTests', 'touch test.txt', 'rm -rf tests', 'docker build -t test .', 'pip install pytest', 'yarn add vitest', 'npm view jest',
     'yarn check', 'npm run check', 'npm run ci', 'jest --clearCache', 'pytest --fixtures', 'command -v pytest', 'tox -l', 'nox -l', 'cargo test --no-run', 'node test/server.js', 'git commit -m "wip && pytest && done"', 'jest --watch', 'jest --showConfig', 'vitest list', 'vitest --ui', 'npm run test:watch', 'python tests/fixtures/gen.py', 'bash test-deploy.sh', './test_connection.sh', 'node tests/seed.js', 'make checkstyle', 'docker build -t test .', 'npm run test:ui', 'grep test x', 'test -f a', 'npx eslint test', 'rubocop test', 'createdb test', 'mytool test',
-    'tox -e lint', 'nox -s lint', 'tox -e docs', 'gradle testClasses', 'npm run test:setup', 'mvn test -DskipTests', 'vitest watch', 'vitest bench', 'rake db:migrate', 'just check', 'deno task build', 'kubectl exec pod -- ls'])
+    'npm test --if-present', 'tox -e lint', 'nox -s lint', 'tox -e docs', 'gradle testClasses', 'npm run test:setup', 'mvn test -DskipTests', 'vitest watch', 'vitest bench', 'rake db:migrate', 'just check', 'deno task build', 'kubectl exec pod -- ls'])
     expect([c, isTestRun(c)]).toEqual([c, false])
   // Its exit is the tests' only when nothing after it can replace it
   for (const c of ['npm test', 'npm test && echo ok', 'cd x && pytest', 'set -o pipefail; npm test | tail -20', 'npm test 2>&1'])
     expect([c, testExitCounts(c)]).toEqual([c, true])
-  for (const c of ['npm test 2>&1 | tail -20', 'npm test || true', 'pytest; echo done', 'echo hi', 'npm test &', "bash -c 'npm test || true'", 'sh -c "pytest; true"', 'true || npm test', 'git diff --quiet || npm test'])
+  for (const c of ['npm test 2>&1 | tail -20', 'npm test || true', 'pytest; echo done', 'echo hi', 'npm test &', "bash -c 'npm test || true'", 'sh -c "pytest; true"', 'true || npm test', 'git diff --quiet || npm test', 'cd ../other && npm test'])
     expect([c, testExitCounts(c)]).toEqual([c, false])
   expect([isNarrowRun('pytest tests/test_a.py::test_one'), isNarrowRun('npm test -- -t init'), isNarrowRun('cargo test add'), isNarrowRun('go test ./...'), isNarrowRun('npm test')]).toEqual([true, true, true, false, false])
   // Read from the runner's own words: a test file is narrow; a log file, a timeout -t or a whole folder is not
   expect([isNarrowRun('pytest tests/test_a.py'), isNarrowRun('npm test > test_out.log'), isNarrowRun('pytest -t 30'), isNarrowRun('pytest tests/'), isNarrowRun('jest -t login')]).toEqual([true, false, false, false, true])
   // Part of the suite: a bare name after the runner, a filter, a package; not a flag's value, a folder, ./... or a glob
-  for (const c of ['npx jest login', 'bun test login', 'mvn test -Dtest=FooTest', 'cargo test -p core', 'sbt "testOnly *Foo"', 'npx vitest run src/a.test.ts', 'bundle exec rspec spec/models/user_spec.rb', 'npx jest -o', 'pytest --lf', 'vitest run --changed', 'jest --changedSince=main', 'npm test -- --testPathPattern=foo', 'jest --onlyFailures', 'rspec --only-failures'])
+  for (const c of ['npx jest login', 'bun test login', 'mvn test -Dtest=FooTest', 'cargo test -p core', 'sbt "testOnly *Foo"', 'npx vitest run src/a.test.ts', 'bundle exec rspec spec/models/user_spec.rb', 'npx jest -o', 'pytest --lf', 'vitest run --changed', 'jest --changedSince=main', 'npm test -- --testPathPattern=foo', 'jest --onlyFailures', 'rspec --only-failures', 'node --test test/a.test.js', 'mvn -pl core test'])
     expect([c, isNarrowRun(c)]).toEqual([c, true])
-  for (const c of ['npx vitest run --config vitest.config.ts', 'npx jest --config jest.config.js', 'npx mocha -r ts-node/register "test/**/*.ts"', 'pytest --cov src/app', 'pytest -q --deselect tests/test_a.py', 'npm run test:unit', 'make test', 'python manage.py test', 'pytest tests', 'npx jest --coverage', 'go test -v ./...', 'npx vitest --run', 'npm test -- --run', 'go test -timeout 30s ./...', 'pytest --cov-report term-missing', 'pytest -p no:cacheprovider', 'rspec --format documentation', 'pytest --tb short', 'pytest --durations 10', 'jest --coverage --coverageReporters text'])
+  for (const c of ['npx vitest run --config vitest.config.ts', 'npx jest --config jest.config.js', 'npx mocha -r ts-node/register "test/**/*.ts"', 'pytest --cov src/app', 'pytest -q --deselect tests/test_a.py', 'npm run test:unit', 'make test', 'python manage.py test', 'pytest tests', 'npx jest --coverage', 'go test -v ./...', 'claude plugin test ./cockpit', 'python -m unittest discover -s tests', 'go test -tags integration ./...', 'go test -cover -coverprofile cover.out ./...', 'dotnet test App.sln', 'dotnet test --configuration Release', 'xcodebuild test -scheme App -destination platform=iOS', 'make test V=1', 'ctest --test-dir build', 'karma start --single-run', 'cargo test --features foo', 'cargo test -- --test-threads 1', 'jest --testTimeout 10000', 'npx vitest run --pool forks', 'jest --coverage --coverageDirectory out', 'pytest --ignore tests/slow', 'npx vitest --run', 'npm test -- --run', 'go test -timeout 30s ./...', 'pytest --cov-report term-missing', 'pytest -p no:cacheprovider', 'rspec --format documentation', 'pytest --tb short', 'pytest --durations 10', 'jest --coverage --coverageReporters text'])
     expect([c, isNarrowRun(c)]).toEqual([c, false])
   // Files a test could cover; docs, pictures, licences, dot folders and docs/ are not
   expect(['src/a.ts', 'lib/x.py', 'Makefile', 'package.json'].map(needsTest)).toEqual([true, true, true, true])
   expect(['node_modules/x/a.js', 'dist/a.js', 'coverage/lcov.js'].map(needsTest)).toEqual([false, false, false])
   expect(['README.md', 'CHANGELOG.md', 'docs/guide.md', '.cockpit/handoff.md', '.gitignore', '.100x/notes.md', 'LICENSE', 'img/a.png'].map(needsTest)).toEqual([false, false, false, false, false, false, false, false])
   // Told by the name: code in docs/ or a file called readme.ts is code
-  expect(['docs/site.ts', 'src/readme.ts', 'src/changelog.py', 'requirements.txt', 'CMakeLists.txt', 'src/build/compiler.ts', 'target/src/a.rs', '.claude/worktrees/x/src/a.ts'].map(needsTest)).toEqual([true, true, true, true, true, true, true, true])
+  expect(['docs/site.ts', 'src/readme.ts', 'src/changelog.py', 'requirements.txt', 'CMakeLists.txt', 'src/build/compiler.ts', '.claude/worktrees/x/src/a.ts'].map(needsTest)).toEqual([true, true, true, true, true, true, true])
+  // Build output at the top, lock files, snapshots, VERSION and dot folders at any depth are not
+  expect(['target/debug/x', 'build/out.js', 'package-lock.json', 'yarn.lock', 'Cargo.lock', 'go.sum', 'VERSION', 'src/a.snap', 'web/.github/x.yml'].map(needsTest)).toEqual(Array(9).fill(false))
   expect(stepOf('Bash', { command: 'bundle exec rspec' })).toBe('Verify')
   expect(stepOf('Bash', { command: 'grep -rn test src' })).toBe('Explore')
 })
@@ -128,7 +130,7 @@ test('stopped and many-turn tasks give their tips, at most two, each with what t
   // A hidden tip gives its slot to the next
   expect(visibleTips(w, { testedNow: false, narrow: false, quiet: ['verify'] }).map(t => t.text)).toEqual(['2 of the last 7 tasks were stopped part way', '2 tasks took 3+ turns, most "task t2" (4)'])
   expect(w.tips[1]).toMatchObject({ act: 'Status shows what they left', action: 'status' })
-  expect(insights(fs.slice(3), NOW)!.tips[1]).toEqual({ text: '2 tasks took 3+ turns, most "task t2" (4)', act: 'before the next big ask, /cockpit flow plan' })
+  expect(insights(fs.slice(3), NOW)!.tips[1]).toEqual({ text: '2 tasks took 3+ turns, most "task t2" (4)', act: 'start the next big ask in plan mode' })
   // A task whose name holds the command never gets the button
   const named = insights([flow('t1', H, { turns: 3, task: 'why does /cockpit test fail here' }), flow('t2', H / 2, { turns: 5, task: 'make /cockpit test runs it faster' })], NOW)!
   expect(named.tips[0]!.action).toBeUndefined()
@@ -266,7 +268,8 @@ test('This week sits under the now line, its button asks Claude to run the tests
       // Its own line under the heading at every width, so the numbers wrap and are never cut
       expect(drawn).toContain('THIS WEEK\n3 tasks with Claude · 20m · +6 −3')
       expect(drawn).toContain('Cockpit saw no passing test run after 3 of the last 3 changes')
-      expect(drawn).toContain(TIP_ASKS.verify.label)
+      // Under 40 columns the button is short, so it keeps to one row
+      expect(drawn).toContain(w < 40 ? 'Run the tests ›' : TIP_ASKS.verify.label)
       // Right under the now line, above the guide; no steps before any task
       expect(drawn.indexOf('THIS WEEK')).toBeLessThan(drawn.indexOf('CODEBASE GUIDE'))
       expect(drawn).not.toContain('STEPS')
@@ -420,7 +423,8 @@ test('a refused edit is no change; a subagent\'s edit is one; a run in the backg
   // A run sent to the background returns before a test has run: no pass seen, so the tip stays
   await $.tool.call({ tool: 'Bash', command: 'npm test', run_in_background: true, tool_use_id: 'bg' } as never).catch(() => null)
   expect(flows().slice(3).every(f => f.testAt === undefined)).toBe(true)
-  expect(insights(flows(), NOW + 86_400_000)!.tips[0]!.text).toBe('Cockpit saw no passing test run after 3 of the last 3 changes')
+  // ...and the tip says why the number is what Cockpit saw
+  expect(insights(flows(), NOW + 86_400_000)!.tips[0]!.text).toBe('Cockpit saw no passing test run after 3 of the last 3 changes; all of them had tests run piped or in the background, which Cockpit cannot read')
 })
 
 test('a read, a doc edit or Cockpit\'s own note after a passing test changes nothing; one test file covers its task only; docs-only tasks are no changes; a hidden tip stays hidden', { timeoutMs: 20_000 }, async ($, on) => {

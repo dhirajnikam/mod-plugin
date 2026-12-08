@@ -49,27 +49,30 @@ two tips (one under 40 columns), each with the number behind it and what to do:
 
 - **untested changes**: Cockpit saw no passing test run after half or more of at least three changes (`Cockpit saw no
   passing test run after 3 of the last 4 changes`). The line says only what Cockpit saw, so it stays true when it
-  cannot tell. A change is a task whose edit tools changed a file a test could cover, in the repository, the main
-  loop's or a subagent's. Docs, pictures and licences (`README.md`, `CHANGELOG.md`, `docs/guide.md`), top-level dot
-  folders (`.cockpit`, `.github`), `node_modules`, `dist` and `coverage`, files outside the repository, refused or
+  cannot tell; when some of those changes had a test run Cockpit could not read, it says how many (`; all of them had
+  tests run piped or in the background, which Cockpit cannot read`). A change is a task whose edit tools changed a file a test could cover, in the repository, the main
+  loop's or a subagent's. Docs, pictures and licences (`README.md`, `CHANGELOG.md`, `docs/guide.md`), dot folders
+  (`.cockpit`, `.github`), lock files, snapshots and `VERSION`, `node_modules`, and `dist`, `build`, `target` and
+  `coverage` at the top, files outside the repository, refused or
   failed edits, and anything a shell command wrote are none. A test run is decided by what runs, not by the word: a test
   runner (`pytest`, `jest`, `rspec`…), a tool's test command (`npm test`, `pnpm -r test`, `go test`, `make check`,
   `nx run web:test`, `./manage.py test`, `deno task test`…), a runner by its path (`node node_modules/.bin/jest`) or
   a test script (`./test.sh`); `mkdir tests`, `npm install -D jest`, `jest --watch`, `tox -e lint` or
-  `mvn test -DskipTests` are not. A run passed when its exit is its own: not piped on (`npm test | tail`), not after
-  `||`, not followed by `|| true` or `; echo`, not in the background. Such a run covers every change made before it,
-  this session and the next; a run of part of the suite (a test file, `path::name`, `-k`, `-t`, `--onlyChanged`)
-  covers only its own task. Any other run changes nothing, and the line stays as it was. Records from before 0.18
+  `mvn test -DskipTests` or `npm test --if-present` are not. A run passed when its exit is its own: not piped on (`npm test | tail`), not after
+  `||` or a `cd ..`, not followed by `|| true` or `; echo`, not in the background. Such a run covers every change made before it,
+  this session and the next; a run of part of the suite covers only its own task, and only a positive sign makes
+  one: `path::name`, a filter flag (`-k`, `-t`, `--onlyChanged`, `-Dtest=`, `-pl`), a test file (`a.test.ts`,
+  `test_a.py`) or a name right after `jest`, `vitest`, `bun test` or `cargo test`. Any other run leaves the changes counted. Records from before 0.18
   carry no edit or test times and are left out. **Ask Claude to run the tests ›** starts one turn in which Claude
   runs the project's own suite on its own and changes nothing; if that turn ends with the tip still there, the pane
-  says why (the tests failed, the run covered part of the suite, its exit was not its own, or no test run was seen),
+  says why (the tests failed, Cockpit took the run for part of the suite, its exit was not its own, or no test run was seen),
   until your next prompt. **Hide** turns the tip off for this repository (kept as `quiet` in
   `.cockpit/history.json`); `/cockpit tips on` brings it back. While the current task's tests have passed, the tip
   waits, so it never argues with Checks;
 - **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**; a stop
   followed within 5 minutes by your next task was a rephrase: it is not a stop, and the two asks are one task;
 - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, with
-  `/cockpit flow plan` to use before the next big ask.
+  the advice to start the next big ask in plan mode.
 
 Work Claude did after an agent's notice (a task that opens with a lowercase tag such as `<task-notification>`) and
 Cockpit's own asks (a skill button, a tip's button) are no tasks of yours, so they are not counted or named. The

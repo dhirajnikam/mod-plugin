@@ -9,7 +9,7 @@ Find the few patterns in the last week of work that are worth changing, and say 
 
 ## Read
 
-1. `.cockpit/history.json`. Take `flows` whose `status` is `done` or `aborted` and whose `startedAt` (ms since 1970) falls in the last 7 days. For each: time is `ms`, else `endedAt - startedAt`; lines changed are `add + del`; `reached` lists the steps it got to; `turns` above 1 means it needed more than one go (its `ms` is the working time of all its turns); `editAt` is when it last changed a file and `testAt` when a test run last passed after that, so it was tested only when `testAt` is after `editAt`. `commit` is set only when Cockpit's own commit card made the commit: use git, not this field, to say what is committed. A task whose text starts with `<` (a plugin or a notification sent it) is not counted as a task or named, but its lines and changes count.
+1. `.cockpit/history.json`. Take `flows` whose `status` is `done` or `aborted` and whose `startedAt` (ms since 1970) falls in the last 7 days. For each: time is `ms`, else `endedAt - startedAt`; lines changed are `add + del`; `reached` lists the steps it got to; `turns` above 1 means it needed more than one go (its `ms` is the working time of all its turns); `editAt` is when it last changed a file and `testAt` when a test run last passed after that, so it was tested only when `testAt` is at or after `editAt`. `commit` is set only when Cockpit's own commit card made the commit: use git, not this field, to say what is committed. A task whose text starts with `<` (a plugin or a notification sent it) is not counted as a task or named, but its lines and changes count.
 2. `agents` in the same file: each agent run's `type`, `status` and, for the testers, what they found.
 3. `git log --since="7 days ago" --numstat --format="%h %ad %s" --date=short`: commits, the files they touch most, and fix commits (`fix:` or "fix" in the subject) that follow soon after a change to the same file.
 
@@ -20,7 +20,7 @@ No history file means Cockpit has not seen a finished task here yet: say that in
 Count exactly as Cockpit's Overview does, so the numbers here match the ones in its This week section:
 
 - **The week**: flows with `status` `done` or `aborted`, `startedAt` in the 7 days before now and not in the future, each `id` once. Tasks you did not write (text opening with a lowercase tag such as `<task-notification>`, or with `Use the cockpit:` or `Cockpit asks:`) are not counted as tasks or named; the notice's lines and changes count, Cockpit's own asks' do not. Time per flow is `ms` (the working time of all its turns), else `endedAt - startedAt`, never more than a week.
-- **Untested changes**: of the last ten flows that changed code (an `editAt` and `add + del` above 0, not one of Cockpit's own asks; `editAt` is set only for files a test could cover, and a record with no `editAt` is from before 0.18 and is left out), how many had no passing test run at or after their last edit (no `testAt` at or after `editAt`). Worth saying at half or more of at least three: "Cockpit saw no passing test run after N of the last M changes".
+- **Untested changes**: of the last ten flows that changed code (an `editAt` and `add + del` above 0, not one of Cockpit's own asks; `editAt` is set only for files a test could cover, and a record with no `editAt` is from before 0.18 and is left out), how many had no passing test run at or after their last edit (no `testAt` at or after `editAt`). Worth saying at half or more of at least three: "Cockpit saw no passing test run after N of the last M changes". When some of those have a `blindAt` at or after `editAt` (a test run Cockpit could not read: piped on, in the background), say how many: that is why the number is what it is.
 - **Stopped tasks**: `aborted` flows among the last ten of the week, except one whose next task started within 5 minutes of its end (that was a rephrase, and it is not counted as a task either). Worth saying at two or more.
 - **Many-turn tasks**: flows with `turns` of 3 or more. Worth saying at two or more; name the one with the most.
 
@@ -41,5 +41,5 @@ This week: <n tasks> · <total time> · +<add> −<del> · <n commits>
 
 - At most three findings. Zero is a fine answer: "Nothing stands out this week" beats a weak finding.
 - Each finding carries the count it rests on ("4 of 6 changes"), so the developer can check it.
-- The action is specific to this repository: "run `npm test` before you commit" (the project's own command), "`/cockpit flow plan` before the next big ask", "add a test for <file>".
+- The action is specific to this repository: "run `npm test` before you commit" (the project's own command), "start the next big ask in plan mode", "add a test for <file>".
 - Work done outside Claude Code is not in Cockpit's history: when git shows much more than the history, say the figures cover work with Claude only.

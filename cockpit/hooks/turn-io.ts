@@ -9,7 +9,7 @@ import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
-import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, testedRunning } from './flows/flows'
+import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, testedRunning, blindRun } from './flows/flows'
 import { saveHistory } from './core/history'
 import { onFlow } from './flows/flows-io'
 import { stepOf, activityOf, isEditTool, isTestRun, testExitCounts, isNarrowRun } from './flows/tools'
@@ -65,15 +65,19 @@ export async function testsPassed($: $, at: number) {
 
 // A shell call that went through: a test run passed when its exit is its own (nothing after it can replace that, not
 // in the background). Then it covers the changes before it: all of them, or only its own task's when it ran one file
-// or one test. Anything else (piped on, in the background) proves nothing and changes nothing; the tip says only what
-// Cockpit saw, so it stays true
+// or one test. Anything else (piped on, in the background) proves nothing: the changes stay counted, and the tip says
+// how many of them had such a run, so the number reads as what Cockpit saw
 export async function testRunDone($: $, input: Record<string, unknown>, at: number) {
   const cmd = String(input.command ?? '')
   if (!isTestRun(cmd)) return
   const trusted = input.run_in_background !== true && testExitCounts(cmd)
   const narrow = trusted && isNarrowRun(cmd)
   await sawAsk($, !trusted ? 'unknown' : narrow ? 'narrow' : '')
-  if (!trusted) return
+  if (!trusted) {
+    await set($, s => blindRun(s, at))
+    await saveHistory($)
+    return
+  }
   await set($, s => (narrow ? testedRunning(s, at) : testedAll(s, at)))
   await saveHistory($)
 }

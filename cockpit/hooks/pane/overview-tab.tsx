@@ -57,6 +57,8 @@ export function Overview($: $, v: V) {
   const p = progress(s)
   const cur = s.flows[s.flows.length - 1]
   const vs = verifyState(s.agents)
+  // Verify reached by a run that failed: the failing mark, not the tick
+  const failed = (x: { name: string; st: string }) => x.name === 'Verify' && x.st === 'done' && vs.fail > 0
   const err = s.lastError && cur && s.lastError.at >= cur.startedAt ? s.lastError : undefined
   const changed = s.repo.changed.length
   const needs = s.waiting ? 'Claude is waiting for your answer in the chat.' : s.pending ? `Commit "${s.pending.msg}" → ${s.pending.branch}?` : ''
@@ -84,7 +86,7 @@ export function Overview($: $, v: V) {
   const step = stepNo(p)
   const passed = passedOf(vs.cases)
   const nowLine = [
-    s.isWorking ? s.activity : s.flows.length ? 'Idle' : 'Ready',
+    s.isWorking ? s.activity : s.turnStart ? 'Finished' : 'Idle',
     step && s.flows.at(-1)?.status === 'running' ? `step ${step.n} of ${step.of}` : '',
     running > 0 ? `${plural(running, 'agent')} running` : '',
     `$${s.cost.toFixed(2)} this session`,
@@ -104,7 +106,7 @@ export function Overview($: $, v: V) {
   const week = insights([...s.past, ...s.flows], v.now)
   const tips = visibleTips(week, { testedNow: vs.cases.length > 0 && !vs.fail && !vs.running, narrow: w < 40, quiet: s.quietTips })
   // The tip's own ask ran and the tip is still there: say why, once that turn is over
-  const ASK_SAW = { failed: 'The tests failed: the tip stays until a run passes', narrow: 'That run covered one test or file, not the earlier changes', unknown: 'Cockpit could not read that run\'s result: run it on its own, not piped or in the background', none: 'Cockpit saw no test run it knows in that turn' } as const
+  const ASK_SAW = { failed: 'The tests failed: the tip stays until a run passes', narrow: 'Cockpit took that run for part of the suite, not the earlier changes', unknown: 'Cockpit could not read that run\'s result: run it on its own, not piped or in the background', none: 'Cockpit saw no test run it knows in that turn' } as const
   const saw = !s.isWorking && s.ui.testAsk !== '' && s.ui.testAsk !== 'asked' ? ASK_SAW[s.ui.testAsk] : ''
   const busy = s.isWorking || needs !== ''
   const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length, history: s.past.length > 0 }).map(id => ASKS.find(a => a.id === id)!)
@@ -245,7 +247,7 @@ export function Overview($: $, v: V) {
                     <Button key={`wk-${x.action}`} plain onPress={() => {
                       return submitPrompt($, TIP_ASKS[x.action!].prompt, () => void toast($, 'Could not ask Claude'))
                     }}>
-                      <Text color={t.accent} bold>{TIP_ASKS[x.action].label}</Text>
+                      <Text color={t.accent} bold>{x.action === 'verify' && w < 40 ? 'Run the tests ›' : TIP_ASKS[x.action].label}</Text>
                     </Button>
                     {/* An off switch, kept in this repository's history file */}
                     <Button key={`wk-hide-${x.action}`} plain onPress={() => hideTip($, x.action!)}>
@@ -264,8 +266,8 @@ export function Overview($: $, v: V) {
         <Box flexDirection="column">
           <Head v={v} label="Steps" />
           {p.steps.map((x, i) => (
-            <Text key={`step-${i}-${x.name}`} color={x.st === 'active' ? t.text : x.st === 'done' ? t.dim : t.faint} bold={x.st === 'active'} wrap="truncate-end">
-              {`${x.st === 'done' ? '✓' : x.st === 'active' ? '◌' : x.st === 'skipped' ? '↷' : '·'} ${x.name}`}
+            <Text key={`step-${i}-${x.name}`} color={failed(x) ? t.bad : x.st === 'active' ? t.text : x.st === 'done' ? t.dim : t.faint} bold={x.st === 'active'} wrap="truncate-end">
+              {`${failed(x) ? '✗' : x.st === 'done' ? '✓' : x.st === 'active' ? '◌' : x.st === 'skipped' ? '↷' : '·'} ${x.name}`}
             </Text>
           ))}
         </Box>
@@ -339,7 +341,7 @@ export function Overview($: $, v: V) {
       <Box flexWrap="wrap" columnGap={sp(v, 1)} alignItems="center">
         {p.steps.map((x, i) => (
           <Text key={`step-${i}-${x.name}`} backgroundColor={x.st === 'active' ? t.wash || undefined : (x.st === 'done' && t.surface) || undefined} color={x.st === 'skipped' ? t.faint : x.st === 'pending' ? t.dim : x.st === 'active' ? t.hi : t.text} bold={x.st === 'active'}>
-            <Text color={x.st === 'done' ? t.ok : x.st === 'active' ? t.accent : t.faint}>{` ${x.st === 'done' ? '✓' : x.st === 'active' ? '●' : x.st === 'skipped' ? '↷' : '○'}`}</Text>
+            <Text color={failed(x) ? t.bad : x.st === 'done' ? t.ok : x.st === 'active' ? t.accent : t.faint}>{` ${failed(x) ? '✗' : x.st === 'done' ? '✓' : x.st === 'active' ? '●' : x.st === 'skipped' ? '↷' : '○'}`}</Text>
             {` ${x.name} `}
           </Text>
         ))}

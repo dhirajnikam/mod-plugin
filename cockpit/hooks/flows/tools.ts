@@ -25,7 +25,7 @@ const WRAP = /^(sudo|time|nice|env|npx|pnpx|bunx|exec|xvfb-run|nohup|stdbuf|caff
 const INTERP = /^(bash|sh|zsh|python[\d.]*|node|ruby|perl|php)$/
 const CONTAINER = /^(docker|podman|docker-compose)$/
 // A flag anywhere, or a sub-command right after the program, that means no tests run
-const NOT_A_RUN = /^--?(version|help|h|list|list-tests|collect-only|co|listTests|dry-run|no-run|fixtures|clearCache|showConfig|watch|watchAll|ui|init)$|^-D(skipTests|maven\.test\.skip)/
+const NOT_A_RUN = /^--?(version|help|h|list|list-tests|collect-only|co|listTests|dry-run|no-run|fixtures|clearCache|showConfig|watch|watchAll|ui|init|if-present)$|^-D(skipTests|maven\.test\.skip)/
 const NOT_A_RUN_SUB = /^(install|i|ci|add|remove|view|info|init|list|ls|watch|bench|dev|typecheck)$/
 const TEST_SCRIPT = /^(run[_-]?)?tests?(\.(sh|bash|py|js|mjs|ts|rb|pl|ps1))?$|^run[_-](all[_-])?tests?([_-]\w+)?\.\w+$|^test_[\w-]+\.py$|_test\.(py|go|rb|js|ts)$|\.(test|spec)\.\w+$/
 const leaf = (w: string) => w.replace(/^.*\//, '')
@@ -134,49 +134,56 @@ export const testExitCounts = (cmd: string): boolean => {
   if (first < 0) return false
   // After `||` the run may never have happened (`true || npm test` exits 0 with no test run)
   if (first > 0 && ps[first - 1]!.then === '||') return false
+  // `cd ../other && npm test` ran another project's suite
+  if (ps.slice(0, first).some(p => /^\s*(cd|pushd)\s+\.\.(\/|\s|$)/.test(p.cmd))) return false
   if (!ps.slice(first).every(p => p.then === '' || p.then === '&&' || (p.then === '|' && pipefail))) return false
   // sh -c "...": the inner command's exit is the shell's
   const w = words(ps[first]!.cmd.trim())
   const c = w.findIndex(x => /^-\w*c$/.test(x))
   return !(INTERP.test(leaf(w[0] ?? '')) && c === 1) || testExitCounts(w[2] ?? '')
 }
-// A run that names part of the suite covers only what it ran: a test file or name (`path::name`, a bare word after the
-// runner, a name after `cargo test`), or a filter flag. Read from the runner's own words; a flag's value (`--config
-// vitest.config.ts`), a folder, `./...` or a glob is not a part
+// A run that names part of the suite covers only what it ran. Only a positive sign says so, as the list of flags that
+// take a value is never complete: `path::name`, a filter flag (-k, --grep, -t, --onlyChanged, -Dtest=, -pl), a test
+// file (`a.test.ts`, `test_a.py`, `user_spec.rb`, `src/a.py`), or a name right after a runner that takes names as a
+// filter (`jest login`, `bun test login`, `cargo test parse`). Any other word, `discover` or `./cockpit`, is not
 const VALUE_FLAG = /^(--config|-c|--require|-r|--cov|--cov-report|--deselect|--rootdir|--manifest-path|--reporter|--reporters|--coverageReporters|--project|--workspace|--timeout|-timeout|-n|--maxWorkers|-j|--jobs|--prefix|--dir|-C|--env|-e|-p|-m|--tb|--durations|--format|-f|--junitxml|--maxfail|--seed|--shard|--retries|-count|-parallel|-W|--log-level|--out|-o)$/
 const FILTER_FLAG = /^(--onlyChanged|--changedSince|--changed|--lf|--last-failed|--onlyFailures|--only-failures|--findRelatedTests|--testPathPattern|--grep|-g|--testNamePattern|--test-name-pattern|--spec|--package|--tests|--only|--match|--filter|-k)(=.*)?$|^-Dtest=|^-k\S/
+const TEST_FILE = /\.(test|spec)\.\w+$|(^|\/)test_\w*\.py$|_(test|spec)\.\w+$|Tests?\.(java|kt|cs|swift|scala)$|(^|\/)[\w.-]+\/[\w.-]+\.(jsx?|tsx?|mjs|cjs|py|rb|go|rs|java|kt|php|exs?|swift|cs)$/
+const NAMES_RUNNER = /^(jest|vitest|test|t|nextest)$/
 export function isNarrowRun(cmd: string) {
   const part = chain(cmd).find(p => runsTests(p.cmd))?.cmd ?? ''
   const ws = words(part.replace(/\d?>>?\s*\S+/g, ''))
-  const at = ws.findIndex(x => RUNNER.test(bare(x)) || /^(test|t|nextest)$/.test(x) || /^(testOnly|test:\w+)$/.test(x))
   if (ws.some(x => /^testOnly\b/.test(x))) return true
-  const args = at >= 0 ? ws.slice(at + 1) : []
-  for (let k = 0; k < args.length; k++) {
-    const a = args[k]!
-    if (a === '--' || a === 'run') continue
-    if (a.includes('::') || FILTER_FLAG.test(a) || (a === '-t' && /jest|vitest|npm|pnpm|yarn|bun/.test(part)) || (a === '-run' && /\bgo\b/.test(part)) || (a === '-o' && /jest/.test(part)) || (a === '-p' && /cargo/.test(part))) return true
-    if (a === '-t') { k++; continue }
+  const names = /\b(jest|vitest)\b|\bbun\s+test\b|\bcargo\s+(test|t|nextest)\b/.test(part)
+  const cargo = /\bcargo\b/.test(part)
+  let rest = false
+  for (let k = 0; k < ws.length; k++) {
+    const a = ws[k]!
+    if (a === '--') { rest = true; continue }
+    if (a.includes('::') || FILTER_FLAG.test(a)) return true
+    if ((a === '-t' && /jest|vitest|bun|npm|pnpm|yarn/.test(part)) || (a === '-run' && /\bgo\b/.test(part)) || (a === '-o' && /jest/.test(part)) || (a === '-p' && cargo) || (a === '-pl' && /\bmvn\b|mvnw/.test(part))) return true
     if (VALUE_FLAG.test(a)) { k++; continue }
-    if (a.startsWith('-')) continue
-    // A glob, a folder named as the whole suite, ., ./... or a folder ending in /
-    if (/[*?]/.test(a) || /\/$|^\.{1,2}$|\.\.\.$/.test(a) || /^(\.\/)?(tests?|specs?|__tests__|src|lib|app|packages)$/.test(a)) continue
-    return true
+    if (a.startsWith('-') || /[*?]/.test(a)) continue
+    if (TEST_FILE.test(a) && !/\.config\./.test(a)) return true
+    // A name right after the runner (not after a flag, not after cargo's --): jest's path filter, cargo's test name
+    if (names && !(rest && cargo) && k > 0 && NAMES_RUNNER.test(bare(ws[k - 1]!)) && /^[\w.-]+$/.test(a) && !/^(run|watch)$/.test(a) && !/^\d+$/.test(a)) return true
   }
   return false
 }
 
 // A file a test could cover, by its path from the repository root: not a doc, a picture or a licence, not under a
-// top-level dot folder (.cockpit, .github, .vscode; an agent's worktree under .claude/worktrees is code), and not
-// vendored or build output (node_modules anywhere, dist and coverage at the top). Told by its name: docs/site.ts is
+// dot folder (.cockpit, .github, .vscode; an agent's worktree under .claude/worktrees is code), not a lock file, a
+// snapshot or VERSION, and not vendored or build output (node_modules anywhere; dist, build, target, coverage at the top). Told by its name: docs/site.ts is
 // code, and so are requirements.txt and CMakeLists.txt
 export function needsTest(rel: string) {
   const p = rel.replace(/\\/g, '/').replace(/^\.\//, '')
   const segs = p.split('/')
   const name = segs.at(-1) ?? ''
   if (/^\.claude\/worktrees\/[^/]+\/./.test(p)) return needsTest(segs.slice(3).join('/'))
-  if (segs.length > 1 && segs[0]!.startsWith('.')) return false
-  if (segs.length === 1 && name.startsWith('.')) return false
-  if (segs.includes('node_modules') || /^(dist|coverage|__pycache__)$/.test(segs[0] ?? '')) return false
+  if (segs.some(seg => seg.startsWith('.') && seg !== '.' && seg !== '..')) return false
+  if (segs.includes('node_modules') || /^(dist|build|target|out|coverage|__pycache__)$/.test(segs[0] ?? '')) return false
+  // Lock files, snapshots and a version file: written by tools, not code a test covers
+  if (/(\.lock|-lock\.json|-lock\.yaml|\.sum|\.snap)$|^(VERSION|Gemfile\.lock|poetry\.lock)$/.test(name)) return false
   if (/^(requirements.*|constraints.*|CMakeLists)\.txt$/i.test(name)) return true
   if (/\.(md|mdx|markdown|txt|rst|adoc|png|jpe?g|gif|svg|ico|webp|pdf)$/i.test(name)) return false
   return !/^(CHANGELOG|CHANGES|HISTORY|LICENSE|LICENCE|NOTICE|AUTHORS|CODEOWNERS|CONTRIBUTING|README)(\.(md|txt|rst))?$/i.test(name)
