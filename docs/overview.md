@@ -41,20 +41,26 @@ the current one in bold), **Approach** (the last three decisions as sentences), 
 ## This week and Ask Claude
 
 **This week** is what your last 7 days of work with Claude in this repository say, read from the finished tasks in
-`.cockpit/history.json` and this session's. It shows only when there is finished work, so a fresh install has no
-empty heading:
+`.cockpit/history.json` and this session's. It shows only when it has a tip, since a count alone asks nothing of you;
+the week's summary is the heading's note (`THIS WEEK 4 tasks with Claude · 1h 20m · +243 −68`). Below it, at most two
+tips (one in a pane under 40 columns), each with the number behind it and what to do:
 
-- one summary line: the tasks, the time Claude spent on them, and the lines they changed (`4 tasks with Claude · 51m · +215 −47`);
-- at most two tips, each with the number behind it and what to do, shown only when the numbers say something:
-  - **untested changes**: half or more of at least three changes never reached Verify (`3 of the last 4 changes never
-    reached Verify`), with **Run tests now ›**, which starts the Verify pipeline (the `cockpit:insight` skill names
-    `/cockpit test` instead);
-  - **stopped tasks**: two or more of the last ten were stopped part way;
-  - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, unless a plugin
-    or a notification sent it.
+- **untested changes**: half or more of at least three changes never reached Verify (`3 of the last 4 changes never
+  reached Verify`), with **Run tests now ›**, which starts the Verify pipeline and then reads `Tests running…` until
+  it is done. While the current task's tests have passed, this tip waits, so it never argues with Checks above it
+  (the `cockpit:insight` skill names `/cockpit test` instead);
+- **stopped tasks**: two or more of the last ten were stopped part way;
+- **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, unless a plugin
+  or a notification sent it.
 
-**Ask Claude** is one row of the [skills](skills.md): Status, Insight, Standup, Ship check, Handoff and Wrap up. A press
-sends Claude a short prompt that names the skill (`Use the cockpit:status skill: where does my work stand?`).
+The history is a file you can edit: an entry that is not a task, a number that is not one, or a task with line breaks
+or control characters is skipped or cleaned, never drawn as `NaN` or broken text.
+
+**Ask Claude ›** is one line with the two [skills](skills.md) that fit the moment: Ship check and Handoff when files
+are changed, Status and Standup before any task, Standup and Insight after work with a clean tree. It hides while
+Claude works or something waits on you. All six (Status, Insight, Standup, Ship check, Handoff, Wrap up) are the first
+row under **More**. A press sends Claude a short prompt that names the skill (`Use the cockpit:status skill: where
+does my work stand?`) and starts a turn.
 
 ## Codebase guide
 

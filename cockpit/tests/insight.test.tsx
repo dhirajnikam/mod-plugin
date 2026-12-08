@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 import { ok as out, posix } from './more'
 import { insights, weekOf, hm } from '../hooks/flows/insight'
-import { ASKS, askPrompt } from '../hooks/pane/overview-tab'
+import { ASKS, askPrompt, asksNow } from '../hooks/pane/overview-tab'
+import { openMore } from './more'
 
 const NOW = 30 * 86_400_000
 const H = 3_600_000
@@ -104,12 +105,14 @@ function stand(on: any, history?: string) {
     if (cmd.startsWith('git status')) return out('## main\0')
     return out('')
   })
+  return disk
 }
 
 test('the Overview shows This week from the history, on both surfaces, and its Run tests button starts the Verify pipeline', { timeoutMs: 20_000 }, async ($, on) => {
   const asked: string[] = []
-  on('tool.call', async (_: unknown, e: any) => (asked.push(JSON.stringify(e)), { result: 'ok' }) as never)
-  on('agent.spawn', async (_: unknown, e: any, next: any) => (asked.push(JSON.stringify(e)), next(e)))
+  // A tester's run that is still going: its Agent call never comes back in this test
+  on('tool.call', async (_: unknown, e: any) => (asked.push(JSON.stringify(e)), e.tool === 'Agent' ? new Promise(() => {}) : { result: 'ok' }) as never)
+  on('agent.spawn', async (_: unknown, e: any) => (asked.push(JSON.stringify(e)), { model: 'haiku', agentId: 'ag1' }))
   stand(on, JSON.stringify({ version: 1, flows: [flow('1', 3 * H, { add: 4, ms: 10 * 60_000 }), flow('2', 2 * H, { add: 2, ms: 5 * 60_000 }), flow('3', H, { del: 3, ms: 5 * 60_000 })], agents: [], commits: [] }))
   await $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never)
   await $.command.run({ command: 'cockpit', args: 'tab overview' } as never)
@@ -128,6 +131,10 @@ test('the Overview shows This week from the history, on both surfaces, and its R
   await p.press({ key: 'wk-test' })
   await new Promise(r => (globalThis as any).setTimeout(r, 300))
   expect(asked.join('\n')).toContain('prover')
+  // The press shows: the button gives way to a running line until the tests are done
+  const after = text(await p.drawn())
+  expect(after).toContain('Tests running…')
+  expect(after).not.toContain('Run tests now ›')
   await p.unmount()
 })
 
@@ -140,9 +147,17 @@ test('with no history the Overview has no This week heading, and each Ask Claude
   const p = await $.ui.mount(pane('terminal', 40) as never)
   const drawn = text(await p.drawn())
   expect(drawn.toUpperCase()).not.toContain('THIS WEEK')
-  expect(drawn).toContain('ASK CLAUDE')
+  // Before any task: the two that fit, on one line
+  expect(drawn).toContain('Ask Claude ›')
+  await p.press({ key: 'ask-status' })
+  await new Promise(r => (globalThis as any).setTimeout(r, 50))
+  expect(sent).toEqual(['Use the cockpit:status skill: where does my work stand?'])
+  sent.length = 0
+  // All six under More
+  await openMore(p)
+  expect(text(await p.drawn())).toContain('ASK CLAUDE')
   for (const id of ASKS.map(a => a.id)) {
-    await p.press({ key: `ask-${id}` })
+    await p.press({ key: `ask-all-${id}` })
     await new Promise(r => (globalThis as any).setTimeout(r, 50))
   }
   expect(sent).toEqual(ASKS.map(askPrompt))
@@ -162,4 +177,55 @@ test('edges: exactly half the changes untested is worth saying; stopped tasks co
   expect(insights([...old, ...ten], NOW).some(l => l.includes('stopped'))).toBe(false)
   expect(insights([...old, ...ten.slice(1)], NOW).some(l => l.includes('stopped'))).toBe(false)
   expect(insights([...old, ...ten.slice(2)], NOW)[1]).toBe('2 of the last 10 tasks were stopped part way · smaller asks finish more often')
+})
+
+test('a session that never read the history adds its work to the file instead of writing over earlier sessions', { timeoutMs: 20_000 }, async ($, on) => {
+  const old = [flow('old1', 3 * H, { add: 4 }), flow('old2', 2 * H, { add: 2 })]
+  on('prompt.submit', async (_: unknown, e: any) => ({ text: e.text }))
+  on('tool.call', async () => ({ result: 'ok' }) as never)
+  on('turn.complete', async () => ({ text: '' }))
+  on('model.complete', async () => ({ value: { isAnswered: false, reason: 'empty-reply' } }) as never)
+  const disk = stand(on, JSON.stringify({ version: 1, flows: old, agents: [], commits: [{ sha: 'abc1234', msg: 'feat: x', meta: '', auto: false }] }))
+  // No session start: the hook that reads the history was skipped, as when another plugin ran first
+  await $.prompt.submit({ text: 'fix the login', command: null, isMeta: false, origin: { kind: 'composer' } } as never)
+  await $.turn.start({ text: 'fix the login', turnId: 't1' } as never).catch(() => null)
+  await $.turn.complete({ answer: 'done', reason: 'answer', turnId: 't1', isAborted: false, durationMs: 5000 } as never)
+  const saved = JSON.parse(disk['/repo/.cockpit/history.json'] ?? '{}')
+  expect(saved.flows.map((f: any) => f.id).slice(0, 2)).toEqual(['old1', 'old2'])
+  expect(saved.flows.length).toBe(3)
+  expect(saved.flows[2].task).toBe('fix the login')
+  expect(saved.commits.map((c: any) => c.sha)).toContain('abc1234')
+  // A history that does not parse is left as it is
+  disk['/repo/.cockpit/history.json'] = '{ not json'
+  await $.prompt.submit({ text: 'again', command: null, isMeta: false, origin: { kind: 'composer' } } as never)
+  await $.turn.start({ text: 'again', turnId: 't2' } as never).catch(() => null)
+  await $.turn.complete({ answer: 'done', reason: 'answer', turnId: 't2', isAborted: false, durationMs: 5000 } as never)
+  expect(disk['/repo/.cockpit/history.json']).toBe('{ not json')
+})
+
+test('a history someone edited by hand never throws, never shows NaN, text for a number, a split emoji or a control character', () => {
+  const bad: any[] = [
+    null, 7, 'x', { id: 'noStart' }, { id: 1, startedAt: NOW - H, status: 'done' },
+    { id: 'r', startedAt: NOW - H, status: 'done' },
+    { ...flow('s', H, { turns: 3 }), add: '057', del: null, ms: 'soon', task: 'line one\nline\u001b[31m two' },
+    { ...flow('t', H / 2, { turns: 4 }), task: `${'a'.repeat(30)}😀${'b'.repeat(10)}` },
+    { ...flow('u', H / 3, { turns: 3 }), task: 42 },
+  ]
+  const lines = insights(bad, NOW)
+  expect(lines[0]).toBe('4 tasks with Claude · 3m')
+  for (const l of lines) {
+    expect(l).not.toMatch(/NaN|undefined|\+0?57|[\u0000-\u001f]/)
+    expect(l).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/)
+  }
+  expect(lines[1]).toBe(`3 tasks took 3+ turns, most "${'a'.repeat(30)}😀…" (4) · split big asks into steps`)
+})
+
+test('Ask Claude offers the two skills that fit the moment, and none mid-turn or while something waits on you', () => {
+  expect(asksNow({ working: true, needs: false, changed: 3, flows: 1 })).toEqual([])
+  expect(asksNow({ working: false, needs: true, changed: 3, flows: 1 })).toEqual([])
+  expect(asksNow({ working: false, needs: false, changed: 3, flows: 1 })).toEqual(['ship-check', 'handoff'])
+  expect(asksNow({ working: false, needs: false, changed: 0, flows: 0 })).toEqual(['status', 'standup'])
+  expect(asksNow({ working: false, needs: false, changed: 0, flows: 2 })).toEqual(['standup', 'insight'])
+  for (const o of [[false, false, 3, 1], [false, false, 0, 0], [false, false, 0, 2]] as const)
+    for (const id of asksNow({ working: o[0], needs: o[1], changed: o[2], flows: o[3] })) expect(ASKS.some(a => a.id === id)).toBe(true)
 })

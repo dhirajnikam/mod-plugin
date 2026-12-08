@@ -1,4 +1,5 @@
 import type { Flow } from '../../types'
+import { plain } from '../core/text'
 
 // What the last week of finished work says, as at most three short lines for the Overview: a summary, then up to two
 // tips that each end in what to do. A tip shows only when its numbers say something, so a quiet week shows only the
@@ -7,9 +8,24 @@ import type { Flow } from '../../types'
 const DAY = 86_400_000
 const WEEK = 7 * DAY
 
-const took = (f: Flow) => Math.max(0, f.ms ?? (f.endedAt !== undefined ? f.endedAt - f.startedAt : 0))
+// The history is a file anyone can edit: a number that is not one counts as 0, never as text or NaN
+const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0)
+const took = (f: Flow) => Math.max(0, typeof f.ms === 'number' && Number.isFinite(f.ms) ? f.ms : num(f.endedAt) ? num(f.endedAt) - f.startedAt : 0)
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
+// Cut by characters, not UTF-16 units, so an emoji is never split in half
+const cut = (s: string, n: number) => {
+  const cs = Array.from(s)
+  return cs.length > n ? `${cs.slice(0, n - 1).join('').trimEnd()}…` : s
+}
+// A flow as read from the file: its fields of the right kinds, its task on one line with no control characters
+const clean = (f: Flow): Flow => ({
+  ...f,
+  task: plain(typeof f.task === 'string' ? f.task : '').replace(/\s+/g, ' ').trim(),
+  reached: Array.isArray(f.reached) ? f.reached : [],
+  add: Math.max(0, num(f.add)),
+  del: Math.max(0, num(f.del)),
+  ...(f.turns !== undefined ? { turns: num(f.turns) } : {}),
+})
 
 // A length of time as "45m" or "2h 5m"; under a minute is "<1m", never "0m"
 export function hm(ms: number) {
@@ -21,7 +37,10 @@ export function hm(ms: number) {
 // The finished flows (done or stopped) that started in the 7 days before now, each once, oldest first
 export function weekOf(flows: Flow[], now: number): Flow[] {
   const byId = new Map<string, Flow>()
-  for (const f of flows) if (f.status !== 'running' && f.startedAt <= now && now - f.startedAt < WEEK) byId.set(f.id, f)
+  for (const f of flows) {
+    if (!f || typeof f !== 'object' || typeof f.id !== 'string' || typeof f.startedAt !== 'number') continue
+    if ((f.status === 'done' || f.status === 'aborted') && f.startedAt <= now && now - f.startedAt < WEEK) byId.set(f.id, clean(f))
+  }
   return [...byId.values()].sort((a, b) => a.startedAt - b.startedAt)
 }
 
@@ -45,9 +64,9 @@ export function insights(flows: Flow[], now: number): string[] {
   const long = week.filter(f => (f.turns ?? 1) >= 3)
   if (long.length >= 2) {
     // A task that a plugin or a notification sent (it opens with markup) is counted, but never named
-    const named = long.filter(f => f.task.trim() && !f.task.trim().startsWith('<'))
+    const named = long.filter(f => f.task && !f.task.startsWith('<'))
     const most = named.length ? named.reduce((a, f) => ((f.turns ?? 1) > (a.turns ?? 1) ? f : a)) : undefined
-    tips.push(`${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task.trim(), 32)}" (${most.turns})` : ''} · split big asks into steps`)
+    tips.push(`${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''} · split big asks into steps`)
   }
   return [...lines, ...tips.slice(0, 2)]
 }

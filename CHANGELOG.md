@@ -12,7 +12,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Skills**: six skills ship with the plugin, `cockpit:status`, `cockpit:insight`, `cockpit:standup`,
   `cockpit:ship-check`, `cockpit:handoff` and `cockpit:wrapup`. Each reads Cockpit's history and git and answers in a
   short, fixed shape; none commits or pushes.
-- **Ask Claude** on the Overview: the skills as one row of buttons, one press each.
+- **Ask Claude** on the Overview: the two skills that fit the moment on one line (hidden while Claude works or
+  something waits on you), and all six under More, one press each.
+
+### Fixed
+- `.cockpit/history.json` is no longer written over by a session that never read it (its start hook skipped by
+  another plugin, or a failed read): every save adds to what the file holds, and a file that does not parse is left
+  as it is. Before, such a session kept only its own tasks and lost every earlier session's.
 
 ## [0.17.0] - 2026-12-02
 

@@ -27,6 +27,7 @@ const disk: Record<string, string> = {
   '/repo/.cockpit/history.json': JSON.stringify({ version: 1, flows: [
     { id: 'h1', task: 'add rate limits to the login endpoint', startedAt: 1_699_700_000_000, endedAt: 1_699_700_900_000, ms: 900_000, status: 'done', reached: ['Understand', 'Implement', 'Verify'], ops: 6, add: 84, del: 12, decisions: 0, commit: 'a1b2c3d', turns: 1 },
     { id: 'h2', task: 'session cookie refresh', startedAt: 1_699_800_000_000, endedAt: 1_699_801_500_000, ms: 1_500_000, status: 'done', reached: ['Understand', 'Implement'], ops: 9, add: 120, del: 30, decisions: 0, commit: '', turns: 3 },
+    { id: 'h0', task: 'move the auth config into env vars', startedAt: 1_699_650_000_000, endedAt: 1_699_651_800_000, ms: 1_800_000, status: 'done', reached: ['Understand', 'Implement'], ops: 4, add: 30, del: 22, decisions: 0, commit: '', turns: 4 },
     { id: 'h3', task: 'fix the flaky signup test', startedAt: 1_699_900_000_000, endedAt: 1_699_900_600_000, ms: 600_000, status: 'done', reached: ['Understand', 'Implement'], ops: 3, add: 9, del: 4, decisions: 0, commit: 'e4f5a6b', turns: 1 },
   ], agents: [], commits: [] }),
 }

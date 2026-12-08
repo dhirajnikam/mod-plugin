@@ -39,6 +39,15 @@ export const ASKS: { id: string; label: string; ask: string }[] = [
 ]
 export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`
 
+// The skills worth one press now: none mid-turn or while something waits on you; with changes, check and hand off;
+// before any task, where things stand; after work with a clean tree, the update and the week
+export function asksNow(o: { working: boolean; needs: boolean; changed: number; flows: number }): string[] {
+  if (o.working || o.needs) return []
+  if (o.changed > 0) return ['ship-check', 'handoff']
+  if (o.flows === 0) return ['status', 'standup']
+  return ['standup', 'insight']
+}
+
 export function Overview($: $, v: V) {
   const { Box, Button, Text, Svg } = v.ui
   const { s, t, w } = v
@@ -88,8 +97,18 @@ export function Overview($: $, v: V) {
     }
     return `${d.status === 'advised' ? 'Judges advise' : 'Deciding'}: ${d.q}`
   }
-  // The week's work in a few lines; none while there is no finished work, so a fresh install shows no empty heading
+  // The week's work: a summary and the tips; the section shows only with a tip, as a count alone asks for nothing. The
+  // Verify tip waits while the current task's tests have passed, so it never argues with Checks above it; a narrow
+  // pane shows one tip
   const week = insights([...s.past, ...s.flows], v.now)
+  const testedNow = vs.cases.length > 0 && !vs.fail && !vs.running
+  const tips = week.slice(1).filter(x => !(testedNow && x.includes('/cockpit test'))).slice(0, w < 40 ? 1 : 2)
+  const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length }).map(id => ASKS.find(a => a.id === id)!)
+  const AskButton = (a: (typeof ASKS)[number], at: string) => (
+    <Button key={`${at}-${a.id}`} plain onPress={() => submitPrompt($, askPrompt(a), () => void toast($, `Could not ask Claude for ${a.label.toLowerCase()}`))}>
+      <Text color={t.accent}>{a.label}</Text>
+    </Button>
+  )
   const totals = s.flows.reduce((a, f) => ({ ms: a.ms + ((f.endedAt ?? v.now) - f.startedAt), add: a.add + f.add, del: a.del + f.del, commits: a.commits + (f.commit ? 1 : 0) }), { ms: 0, add: 0, del: 0, commits: 0 })
   return (
     <Box flexDirection="column" gap={v.desk ? 'md' : 1}>
@@ -222,11 +241,11 @@ export function Overview($: $, v: V) {
           {decs.length > 3 && <Text color={t.faint}>{`+ ${decs.length - 3} more under More`}</Text>}
         </Box>
       )}
-      {week.length > 0 && (
+      {tips.length > 0 && (
         <Box flexDirection="column">
-          <Head v={v} label="This week" />
-          <Text color={t.dim} wrap="wrap">{week[0]}</Text>
-          {week.slice(1).map(x => (
+          {/* The week's summary is the heading's note: only the tips under it ask for anything */}
+          <Head v={v} label="This week" note={week[0]!} />
+          {tips.map(x => (
             <Box key={`wk-${x}`} flexDirection="column">
               <Text wrap="wrap">
                 <Text color={t.accent}>{'→ '}</Text>
@@ -234,28 +253,42 @@ export function Overview($: $, v: V) {
                 <Text color={t.text}>{x.replace(' · /cockpit test runs it', '')}</Text>
               </Text>
               {x.includes('/cockpit test') && (
-                <Button key="wk-test" plain onPress={() => inBackground($, 'verify', 'Tests', () => startPipeline($, 'verify'))}>
-                  <Text color={t.accent}>{'  Run tests now ›'}</Text>
-                </Button>
+                <Box paddingLeft={2}>
+                  {/* Once pressed it says so until the tests are done, so a press never looks lost */}
+                  {s.pipeline?.name === 'verify' || vs.running ? (
+                    <Box columnGap={sp(v, 1)} flexWrap="wrap">
+                      <Text color={t.busy}>Tests running…</Text>
+                      <Button key="wk-agents" plain onPress={() => openTab($, 'agents')}>
+                        <Text color={t.dim}>Open Agents ›</Text>
+                      </Button>
+                    </Box>
+                  ) : (
+                    <Button key="wk-test" plain onPress={() => inBackground($, 'verify', 'Tests', () => startPipeline($, 'verify'))}>
+                      <Text color={t.accent} bold>Run tests now ›</Text>
+                    </Button>
+                  )}
+                </Box>
               )}
             </Box>
           ))}
         </Box>
       )}
-      {/* The skills, as one row of plain buttons: nothing to read until one is wanted */}
-      <Box flexDirection="column">
-        <Head v={v} label="Ask Claude" />
-        <Box flexWrap="wrap" columnGap={sp(v, 2)}>
-          {ASKS.map(a => (
-            <Button key={`ask-${a.id}`} plain onPress={() => submitPrompt($, askPrompt(a), () => void toast($, `Could not ask Claude for ${a.label.toLowerCase()}`))}>
-              <Text color={t.accent}>{a.label}</Text>
-            </Button>
-          ))}
+      {/* The two skills that fit the moment, on one line; all six are under More */}
+      {quick.length > 0 && (
+        <Box columnGap={sp(v, 2)} flexWrap="wrap">
+          <Text color={t.dim}>Ask Claude ›</Text>
+          {quick.map(a => AskButton(a, 'ask'))}
         </Box>
-      </Box>
+      )}
       <More v={v} id="fold-more" open={isOpen('more')} onPress={() => toggle('more')} />
       {isOpen('more') && (
         <Box flexDirection="column" gap={v.desk ? 'md' : 1}>
+      <Box flexDirection="column">
+        <Head v={v} label="Ask Claude" note="each starts a turn" />
+        <Box flexWrap="wrap" columnGap={sp(v, 2)}>
+          {ASKS.map(a => AskButton(a, 'ask-all'))}
+        </Box>
+      </Box>
       <Box columnGap={sp(v, 2)} flexWrap="wrap">
         {Svg ? (
           <Svg source={ringSvg(p.pct, { accent: t.accent, track: t.track, text: t.text, dim: t.dim })} alt={`${p.pct}% · ${p.stepName}`} width={96} height={96} />
