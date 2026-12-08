@@ -17,11 +17,15 @@ No history file means Cockpit has not seen a finished task here yet: say that in
 
 ## Find
 
-Count, then keep only what clears its bar. Candidates, most useful first:
+Count exactly as Cockpit's Overview does, so the numbers here match the ones in its This week section:
 
-- **Untested changes**: of the tasks that changed code (lines counted, or `Implement` in `reached`), how many had no test run after their last edit (`testAt` after `editAt`; on older records, `Verify` after `Implement` in `reached`). Worth saying at half or more of at least three.
-- **Stopped tasks**: `aborted` tasks among the last ten. Worth saying at two or more.
-- **Many-turn tasks**: tasks with `turns` of 3 or more. Worth saying at two or more; name the one with the most.
+- **The week**: flows with `status` `done` or `aborted`, `startedAt` in the 7 days before now and not in the future, each `id` once, leaving out tasks whose text starts with `<`. Time per flow is `ms`, else `endedAt - startedAt`, never more than a week.
+- **Untested changes**: of the last ten flows that changed code (`add + del` above 0, or `Implement` in `reached`, or an `editAt`), how many had no test run after their last edit (`testAt` after `editAt`; with no times, `Verify` after `Implement` in `reached`). Worth saying at half or more of at least three: "N of the last M changes had no test run after the edit".
+- **Stopped tasks**: `aborted` flows among the last ten of the week. Worth saying at two or more.
+- **Many-turn tasks**: flows with `turns` of 3 or more. Worth saying at two or more; name the one with the most.
+
+Then, from git and the agents, which the Overview does not show:
+
 - **Hot files**: a file changed in many of the week's commits, or a file with a fix commit soon after a change. Worth saying at three commits or one quick fix.
 - **Time sinks**: the share of the week's time taken by the longest two tasks. Worth saying above half.
 - **Testers that failed**: agent runs of the prover or breaker that reported failures, and whether a later run passed.

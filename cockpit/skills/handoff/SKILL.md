@@ -9,7 +9,7 @@ Write what the next person needs to continue without asking. The next person may
 
 ## Read
 
-1. `git status --short --branch`, `git log --oneline main..HEAD` (or the default branch), `git stash list`.
+1. The default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/` (if that fails, try `main`, then `master`). Then `git status --short --branch`, `git log --oneline <default>..HEAD`, `git stash list`.
 2. `.cockpit/history.json`: the last few finished `flows`, and any `aborted` one (the task that was stopped).
 3. `.cockpit/roadmap.md` when it exists: open milestones.
 4. This conversation: the decisions made, the dead ends tried, the question left open.

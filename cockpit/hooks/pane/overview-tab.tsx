@@ -26,7 +26,6 @@ import { ticketLabel } from '../tickets/tickets'
 import type { Neuron } from '../ui/svg'
 import { modeOf, MODES } from '../core/modes'
 import { insights, visibleTips, asksNow } from '../flows/insight'
-import { startPipeline } from '../agents/agents'
 
 // Cockpit's skills, one press each: the prompt names the skill, so Claude loads it whatever the host does with a slash
 export const ASKS: { id: string; label: string; ask: string }[] = [
@@ -37,6 +36,12 @@ export const ASKS: { id: string; label: string; ask: string }[] = [
   { id: 'handoff', label: 'Handoff', ask: 'write a handoff note so the work can be picked up cold.' },
   { id: 'wrapup', label: 'Wrap up', ask: 'wrap this up: make the main path work and cut what is half done.' },
 ]
+// What a tip's button asks Claude to do: run the project's own tests (a passing run marks the earlier changes tested),
+// or say what the stopped tasks left
+export const TIP_ASKS = {
+  verify: { label: 'Ask Claude to run the tests ›', prompt: "Run this project's own test suite once, as its README or scripts name it, and tell me in one line whether it passed. Change no files." },
+  status: { label: 'Ask Claude what they left ›', prompt: 'Use the cockpit:status skill: what did my stopped tasks leave unfinished?' },
+} as const
 export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`
 
 export function Overview($: $, v: V) {
@@ -73,7 +78,7 @@ export function Overview($: $, v: V) {
   const passed = passedOf(vs.cases)
   const nowLine = [
     s.isWorking ? s.activity : s.flows.length ? 'Idle' : 'Ready',
-    step ? `step ${step.n} of ${step.of}` : '',
+    step && s.flows.length ? `step ${step.n} of ${step.of}` : '',
     running > 0 ? `${plural(running, 'agent')} running` : '',
     `$${s.cost.toFixed(2)} this session`,
   ].filter(Boolean).join(' · ')
@@ -91,7 +96,8 @@ export function Overview($: $, v: V) {
   // The week's work, and the tips worth showing now (insight.ts decides which)
   const week = insights([...s.past, ...s.flows], v.now)
   const tips = visibleTips(week, { testedNow: vs.cases.length > 0 && !vs.fail && !vs.running, narrow: w < 40 })
-  const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length }).map(id => ASKS.find(a => a.id === id)!)
+  const busy = s.isWorking || needs !== ''
+  const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length, history: s.past.length > 0 }).map(id => ASKS.find(a => a.id === id)!)
   const AskButton = (a: (typeof ASKS)[number], at: string) => (
     <Button key={`${at}-${a.id}`} plain onPress={() => submitPrompt($, askPrompt(a), () => void toast($, `Could not ask Claude for ${a.label.toLowerCase()}`))}>
       <Text color={t.accent}>{a.label}</Text>
@@ -209,8 +215,33 @@ export function Overview($: $, v: V) {
           {pr && <Text color={pr.checks.fail > 0 || pr.review === 'changes' ? t.bad : t.dim} wrap="truncate-end">{prWords(pr).line}</Text>}
         </Box>
       </Box>
+      {/* This week: the tips, right under what is happening now. A tip's action is one press while you are free; mid-turn
+          or while something waits on you it is words only, as a press would start a turn */}
+      {tips.length > 0 && week && (
+        <Box flexDirection="column">
+          <Head v={v} label="This week" />
+          <Text color={t.dim} wrap="wrap">{week.summary}</Text>
+          {tips.map(x => (
+            <Box key={`wk-${x.text}`} flexDirection="column">
+              <Text wrap="wrap">
+                <Text color={t.accent}>{'→ '}</Text>
+                <Text color={t.text}>{x.text}</Text>
+                {(!x.action || busy) && <Text color={t.dim}>{` · ${x.act}`}</Text>}
+              </Text>
+              {x.action && !busy && (
+                <Box paddingLeft={2}>
+                  <Button key={`wk-${x.action}`} plain onPress={() => submitPrompt($, TIP_ASKS[x.action!].prompt, () => void toast($, 'Could not ask Claude'))}>
+                    <Text color={t.accent} bold>{TIP_ASKS[x.action].label}</Text>
+                  </Button>
+                </Box>
+              )}
+            </Box>
+          ))}
+        </Box>
+      )}
       {Guide($, v)}
-      {p.steps.length > 0 && (
+      {/* Steps once one has started: five grey dots before any task say nothing */}
+      {p.steps.some(x => x.st !== 'pending') && (
         <Box flexDirection="column">
           <Head v={v} label="Steps" />
           {p.steps.map((x, i) => (
@@ -229,45 +260,10 @@ export function Overview($: $, v: V) {
           {decs.length > 3 && <Text color={t.faint}>{`+ ${decs.length - 3} more under More`}</Text>}
         </Box>
       )}
-      {tips.length > 0 && week && (
-        <Box flexDirection="column">
-          {/* The week's summary is the heading's note on a wide pane; a narrow one gives it its own line, so its
-              numbers wrap instead of being cut */}
-          {w >= 50 ? <Head v={v} label="This week" note={week.summary} /> : <Head v={v} label="This week" />}
-          {w < 50 && <Text color={t.faint} wrap="wrap">{week.summary}</Text>}
-          {tips.map(x => (
-            <Box key={`wk-${x.text}`} flexDirection="column">
-              <Text wrap="wrap">
-                <Text color={t.accent}>{'→ '}</Text>
-                <Text color={t.text}>{x.text}</Text>
-                {/* A tip whose action the pane can do draws it as a button below; the rest say it in words */}
-                {!x.action && <Text color={t.dim}>{` · ${x.act}`}</Text>}
-              </Text>
-              {x.action === 'verify' && (
-                <Box paddingLeft={2}>
-                  {/* Once pressed it says so until the tests are done, so a press never looks lost */}
-                  {s.pipeline?.name === 'verify' || vs.running ? (
-                    <Box columnGap={sp(v, 1)} flexWrap="wrap">
-                      <Text color={t.busy}>Tests running…</Text>
-                      <Button key="wk-agents" plain onPress={() => openTab($, 'agents')}>
-                        <Text color={t.dim}>Open Agents ›</Text>
-                      </Button>
-                    </Box>
-                  ) : (
-                    <Button key="wk-test" plain onPress={() => inBackground($, 'verify', 'Tests', () => startPipeline($, 'verify'))}>
-                      <Text color={t.accent} bold>Run tests now ›</Text>
-                    </Button>
-                  )}
-                </Box>
-              )}
-            </Box>
-          ))}
-        </Box>
-      )}
       {/* The two skills that fit the moment, on one line; all six are under More */}
-      {quick.length > 0 && (
+      {quick.length > 0 && !isOpen('more') && (
         <Box columnGap={sp(v, 2)} flexWrap="wrap">
-          <Text color={t.dim}>Ask Claude ›</Text>
+          <Text color={t.dim}>Ask Claude:</Text>
           {quick.map(a => AskButton(a, 'ask'))}
         </Box>
       )}
@@ -275,7 +271,7 @@ export function Overview($: $, v: V) {
       {isOpen('more') && (
         <Box flexDirection="column" gap={v.desk ? 'md' : 1}>
       <Box flexDirection="column">
-        <Head v={v} label="Ask Claude" note="each starts a turn" />
+        <Head v={v} label="Ask Claude" />
         <Box flexWrap="wrap" columnGap={sp(v, 2)}>
           {ASKS.map(a => AskButton(a, 'ask-all'))}
         </Box>

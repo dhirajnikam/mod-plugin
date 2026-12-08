@@ -16,8 +16,8 @@ import { goal } from './flows/goal'
 import { drawings } from './chat/drawings'
 import { carriesOn, promptQueued, promptOpens, promptRefused, promptStepped, turnCarries, turnStarts, turnEndFailed } from './flows/flow-hooks'
 import { turnEdited, turnEnded, resetTurns } from './flows/turns'
-import { toOp, isEditTool } from './flows/tools'
-import { toolStarted, toolFailed, toolDone, mainTurnEnd, trackPlan } from './turn-io'
+import { toOp, isEditTool, stepOf } from './flows/tools'
+import { toolStarted, toolFailed, toolDone, testsPassed, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
 import { refreshRepo, loadGitPrefs } from './git/git'
 import { snapTurn } from './git/turns-io'
@@ -148,6 +148,8 @@ export const register: Register = (on, options) => {
     // Set before anything awaits, so a failure below does not lose it
     if (isEditTool(e.tool) || op?.op === 'Delete') turnEdited()
     await toolDone($, e.tool, op)
+    // A test run that succeeded covers the code as it is now, so every change finished before it counts as tested
+    if (stepOf(e.tool, input) === 'Verify') await testsPassed($, now)
     return r
   }).catch(($, e, next) => next(e))
 

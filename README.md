@@ -8,7 +8,7 @@ prompt that show each task's progress, the agents at work and what they found, y
 the controls to act on all of it. It can also work on a goal by itself, cycle after cycle, until a panel of judges
 agrees it is done.
 
-![Cockpit's Overview: a commit to confirm, what Claude is doing now, changed files, checks, agents, the codebase guide and the steps as a checklist](docs/images/overview.png)
+![Cockpit's Overview: a commit to confirm, what Claude is doing now, changed files, checks, agents, This week with a tip from your week's work, the codebase guide and the steps as a checklist](docs/images/overview.png)
 
 *A preview of the Overview, drawn from the desktop pane.*
 

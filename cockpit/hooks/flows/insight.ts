@@ -8,7 +8,7 @@ import { plain } from '../core/text'
 const DAY = 86_400_000
 const WEEK = 7 * DAY
 
-export type Tip = { text: string; act: string; action?: 'verify' }
+export type Tip = { text: string; act: string; action?: 'verify' | 'status' }
 export type Week = { summary: string; tips: Tip[] }
 
 // The history is a file anyone can edit: a number that is not one counts as 0, never as text, NaN or 1e308
@@ -73,13 +73,13 @@ export function insights(flows: unknown[], now: number): Week | null {
   // Tasks stopped part way, of the last ten
   const last = week.slice(-10)
   const stopped = last.filter(f => f.status === 'aborted').length
-  if (stopped >= 2) tips.push({ text: `${stopped} of the last ${last.length} tasks were stopped part way`, act: 'smaller asks finish more often' })
+  if (stopped >= 2) tips.push({ text: `${stopped} of the last ${last.length} tasks were stopped part way`, act: 'Status shows what they left', action: 'status' })
   // Tasks that needed many turns: the one that took most is named
   const long = week.filter(f => (f.turns ?? 1) >= 3)
   if (long.length >= 2) {
     const named = long.filter(f => f.task)
     const most = named.length ? named.reduce((a, f) => ((f.turns ?? 1) > (a.turns ?? 1) ? f : a)) : undefined
-    tips.push({ text: `${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''}`, act: 'split big asks into steps' })
+    tips.push({ text: `${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''}`, act: 'plan the next big ask first: /cockpit flow plan' })
   }
   return { summary, tips: tips.slice(0, 2) }
 }
@@ -91,11 +91,11 @@ export function visibleTips(w: Week | null, o: { testedNow: boolean; narrow: boo
 }
 
 // The skills worth one press now: none mid-turn or while something waits on you; with changes, check and hand off;
-// before any task, where things stand; after work with a clean tree, the update and the week
-export function asksNow(o: { working: boolean; needs: boolean; changed: number; flows: number }): string[] {
+// before any task, where things stand (and the standup, once there is work to report); after work, the update and the week
+export function asksNow(o: { working: boolean; needs: boolean; changed: number; flows: number; history: boolean }): string[] {
   if (o.working || o.needs) return []
   if (o.changed > 0) return ['ship-check', 'handoff']
-  if (o.flows === 0) return ['status', 'standup']
+  if (o.flows === 0) return o.history ? ['status', 'standup'] : ['status']
   return ['standup', 'insight']
 }
 

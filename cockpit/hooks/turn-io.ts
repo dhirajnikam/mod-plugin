@@ -9,7 +9,8 @@ import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
-import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf } from './flows/flows'
+import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll } from './flows/flows'
+import { saveHistory } from './core/history'
 import { onFlow } from './flows/flows-io'
 import { stepOf, activityOf, isEditTool } from './flows/tools'
 
@@ -55,6 +56,13 @@ export function toolFailed($: $, tool: string, deny: string | undefined, result:
 
 // A main-loop tool call that went through: the codebase memory follows an edit, and the repo shown follows one made
 // in another found repo
+// A main-loop test run that succeeded at `at`: the earlier changes it covers are marked tested and the history saved,
+// so the Overview's untested tip clears, here and next session
+export async function testsPassed($: $, at: number) {
+  await set($, s => testedAll(s, at))
+  await saveHistory($)
+}
+
 export async function toolDone($: $, tool: string, op: FileOp | null) {
   if (!op || !isEditTool(tool)) return
   await updateMemory($, op.path)

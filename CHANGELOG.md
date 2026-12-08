@@ -6,15 +6,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- **This week** on the Overview: at most two tips from your last 7 days of work with Claude, each with its number and
-  what to do: changes with no test run after the edit (with **Run tests now ›**; a Verify run that passes clears it),
-  tasks stopped part way, tasks that needed many turns. Shown only when there is a tip, with the week's tasks, time and
-  lines as its heading's note.
+- **This week** on the Overview: at most two tips from your last 7 days of work with Claude, right under what Claude
+  is doing now, each with its number and what to do: changes with no test run after the edit (**Ask Claude to run the
+  tests ›**; a test command that succeeds clears it), tasks stopped part way (**Ask Claude what they left ›**), tasks
+  that needed many turns. Shown only when there is a tip, with the week's tasks, time and lines under its heading.
 - **Skills**: six skills ship with the plugin, `cockpit:status`, `cockpit:insight`, `cockpit:standup`,
   `cockpit:ship-check`, `cockpit:handoff` and `cockpit:wrapup`. Each reads Cockpit's history and git and answers in a
-  short, fixed shape; none commits or pushes.
-- **Ask Claude** on the Overview: the two skills that fit the moment on one line (hidden while Claude works or
-  something waits on you), and all six under More, one press each.
+  short, fixed shape; none commits or pushes, and `wrapup` asks before it parks any code.
+- **Ask Claude** on the Overview: the skills that fit the moment on one line (hidden while Claude works or something
+  waits on you), and all six under More, one press each.
+- The Overview's Steps show once a task has started, and the now line counts steps only then. The previews in
+  `docs/images` are cut to their content.
 
 ### Changed
 - A shell command counts as running tests only when it runs a test runner or a test script (`rspec`, `phpunit`,

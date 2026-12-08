@@ -193,7 +193,7 @@ export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: n
   }
 }
 
-// A Verify pipeline passed at `at`: every finished change before it, this session's and the history's, counts as tested
+// A test run succeeded at `at`: every finished change before it, this session's and the history's, counts as tested
 export function testedAll(s: Ph, at: number): Partial<Ph> {
   const mark = (f: Flow) => (f.status !== 'running' && (f.editAt ?? f.startedAt) <= at && (f.testAt ?? 0) < at ? { ...f, testAt: at } : f)
   return { past: s.past.map(mark), flows: s.flows.map(mark) }

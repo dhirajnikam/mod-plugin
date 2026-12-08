@@ -28,6 +28,8 @@ const disk: Record<string, string> = {
     { id: 'h1', task: 'add rate limits to the login endpoint', startedAt: 1_699_700_000_000, endedAt: 1_699_700_900_000, ms: 900_000, status: 'done', reached: ['Understand', 'Implement', 'Verify'], ops: 6, add: 84, del: 12, decisions: 0, commit: 'a1b2c3d', turns: 1 },
     { id: 'h2', task: 'session cookie refresh', startedAt: 1_699_800_000_000, endedAt: 1_699_801_500_000, ms: 1_500_000, status: 'done', reached: ['Understand', 'Implement'], ops: 9, add: 120, del: 30, decisions: 0, commit: '', turns: 3 },
     { id: 'h0', task: 'move the auth config into env vars', startedAt: 1_699_650_000_000, endedAt: 1_699_651_800_000, ms: 1_800_000, status: 'done', reached: ['Understand', 'Implement'], ops: 4, add: 30, del: 22, decisions: 0, commit: '', turns: 4 },
+    { id: 'h4', task: 'try a redis session store', startedAt: 1_699_820_000_000, endedAt: 1_699_820_300_000, ms: 300_000, status: 'aborted', reached: ['Understand', 'Explore'], ops: 2, add: 0, del: 0, decisions: 0, commit: '' },
+    { id: 'h5', task: 'rename the auth module', startedAt: 1_699_850_000_000, endedAt: 1_699_850_200_000, ms: 200_000, status: 'aborted', reached: ['Understand'], ops: 1, add: 0, del: 0, decisions: 0, commit: '' },
     { id: 'h3', task: 'fix the flaky signup test', startedAt: 1_699_900_000_000, endedAt: 1_699_900_600_000, ms: 600_000, status: 'done', reached: ['Understand', 'Implement'], ops: 3, add: 9, del: 4, decisions: 0, commit: 'e4f5a6b', turns: 1 },
   ], agents: [], commits: [] }),
 }
@@ -188,9 +190,32 @@ def shoot(name, tree):
     with tempfile.NamedTemporaryFile('w', suffix='.html', delete=False) as f:
         f.write(page)
     out = os.path.join(ROOT, 'docs', 'images', f'{name}.png')
-    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=652,1100', f'--screenshot={out}', f'file://{f.name}'], capture_output=True, check=True)
+    shot = lambda h: subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', f'--window-size=652,{h}', f'--screenshot={out}', f'file://{f.name}'], capture_output=True, check=True)
+    shot(1100)
+    # Taken again only as tall as its content, so the picture has no empty half
+    tall = content_height(out)
+    if tall: shot(tall)
     os.remove(f.name)
     return out
+
+# How tall a picture's content is: the lowest row that is not the page's background, and a margin. Reads the pixels
+# through macOS's sips; elsewhere 0, and the picture keeps the full window height
+def content_height(path, bg=(0xf3, 0xf2, 0xf2), margin=16):
+    try:
+        bmp = path + '.bmp'
+        subprocess.run(['sips', '-s', 'format', 'bmp', path, '--out', bmp], capture_output=True, check=True)
+        data = open(bmp, 'rb').read()
+        os.remove(bmp)
+    except (OSError, subprocess.CalledProcessError):
+        return 0
+    off, w, h, bpp = int.from_bytes(data[10:14], 'little'), int.from_bytes(data[18:22], 'little'), int.from_bytes(data[22:26], 'little', signed=True), data[28] // 8
+    stride, rows = (w * bpp + 3) & ~3, abs(h)
+    def content(y):  # y counts from the top; a BMP with a positive height is stored bottom row first
+        at = off + (rows - 1 - y if h > 0 else y) * stride
+        px = data[at: at + w * bpp]
+        return any(abs(px[x * bpp + 2] - bg[0]) > 6 or abs(px[x * bpp + 1] - bg[1]) > 6 or abs(px[x * bpp] - bg[2]) > 6 for x in range(0, w, 2))
+    last = next((y for y in range(rows - 1, -1, -1) if content(y)), -1)
+    return min(rows, last + 1 + margin) if last >= 0 else 0
 
 if __name__ == '__main__':
     if not CHROME:
