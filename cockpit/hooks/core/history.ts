@@ -20,8 +20,12 @@ export async function saveHistory($: $) {
   const flows = [...disk.flows, ...s.past, ...s.flows.filter(f => f.status !== 'running')]
   const agents = [...disk.agents, ...s.pastAgents, ...s.agents.filter(a => a.status !== 'running').map(summary)]
   const dedupe = <T extends { id: string }>(xs: T[]) => [...new Map(xs.map(x => [x.id, x])).values()]
+  // A flow kept by two sessions keeps its latest test mark, whichever session saw that run
+  const marks = new Map<string, number>()
+  for (const f of flows) if (typeof f.testAt === 'number' && f.testAt > (marks.get(f.id) ?? 0)) marks.set(f.id, f.testAt)
+  const tested = (f: Flow) => (marks.has(f.id) ? { ...f, testAt: marks.get(f.id)! } : f)
   const commits = [...s.commits, ...disk.commits.filter(c => !s.commits.some(x => x.sha === c.sha))]
-  await writeHistory($, dir, { flows: dedupe(flows).slice(-200), agents: dedupe(agents).slice(-100), commits: commits.slice(0, 50) })
+  await writeHistory($, dir, { flows: dedupe(flows).map(tested).slice(-200), agents: dedupe(agents).slice(-100), commits: commits.slice(0, 50) })
 }
 
 // The file, then a backup copy of it: there is no rename to make a write whole, so a write cut short by a crash leaves

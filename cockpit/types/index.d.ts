@@ -207,8 +207,8 @@ export type Flow = {
   costAt?: number
   // Its last turn's duration as the engine measured it: the TurnDuration row that ends it carries the same figure
   ms?: number
-  // When it last changed a file (an edit tool, or a shell command that writes), and when a test last ran for it: a test
-  // run after the last edit, here or by a Verify pipeline that passed, is what "tested" means on the Overview
+  // When it last changed a file (an edit tool, or a shell command that writes), and when a test run last passed after it
+  // (a test command of the main loop or a subagent whose exit was its own): testAt after editAt is "tested" on the Overview
   editAt?: number
   testAt?: number
 }

@@ -16,7 +16,7 @@ import { goal } from './flows/goal'
 import { drawings } from './chat/drawings'
 import { carriesOn, promptQueued, promptOpens, promptRefused, promptStepped, turnCarries, turnStarts, turnEndFailed } from './flows/flow-hooks'
 import { turnEdited, turnEnded, resetTurns } from './flows/turns'
-import { toOp, isEditTool, stepOf } from './flows/tools'
+import { toOp, isEditTool, isTestRun, testExitCounts } from './flows/tools'
 import { toolStarted, toolFailed, toolDone, testsPassed, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
 import { refreshRepo, loadGitPrefs } from './git/git'
@@ -125,6 +125,8 @@ export const register: Register = (on, options) => {
 
   goal(on)
 
+  // A shell call that went through and ran tests whose exit is theirs (not piped on, not `|| true`): they passed
+  const passed = (tool: string, input: Record<string, unknown>) => tool === 'Bash' && isTestRun(String(input.command ?? '')) && testExitCounts(String(input.command ?? ''))
   // Every tool call: subagent calls go to that agent's log; main-loop calls drive activity, steps and the file list
   on('tool.call', async ($, e, next) => {
     const input = e as unknown as Record<string, unknown>
@@ -133,8 +135,11 @@ export const register: Register = (on, options) => {
     if (e.agentId) {
       await agentToolCall($, e.agentId, e.tool, input, now)
       const r = await next(e)
-      if (!r.deny && !r.isError) await agentToolDone($, e.tool, input, op)
-      else await sawRefusal($, e.tool, r)
+      if (!r.deny && !r.isError) {
+        await agentToolDone($, e.tool, input, op)
+        // A subagent's test run is the same evidence as the main loop's
+        if (passed(e.tool, input)) await testsPassed($, now)
+      } else await sawRefusal($, e.tool, r)
       return r
     }
     await toolStarted($, e.tool, input, op, now)
@@ -148,8 +153,8 @@ export const register: Register = (on, options) => {
     // Set before anything awaits, so a failure below does not lose it
     if (isEditTool(e.tool) || op?.op === 'Delete') turnEdited()
     await toolDone($, e.tool, op)
-    // A test run that succeeded covers the code as it is now, so every change finished before it counts as tested
-    if (stepOf(e.tool, input) === 'Verify') await testsPassed($, now)
+    // A test run that succeeded covers the code as it is now, so every change made before it counts as tested
+    if (passed(e.tool, input)) await testsPassed($, now)
     return r
   }).catch(($, e, next) => next(e))
 

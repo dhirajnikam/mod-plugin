@@ -34,7 +34,7 @@ export const ASKS: { id: string; label: string; ask: string }[] = [
   { id: 'standup', label: 'Standup', ask: 'write my standup update.' },
   { id: 'ship-check', label: 'Ship check', ask: 'is this branch ready to push?' },
   { id: 'handoff', label: 'Handoff', ask: 'write a handoff note so the work can be picked up cold.' },
-  { id: 'wrapup', label: 'Wrap up', ask: 'wrap this up: make the main path work and cut what is half done.' },
+  { id: 'wrapup', label: 'Wrap up', ask: 'wrap this up: make the main path work and list what is half done.' },
 ]
 // What a tip's button asks Claude to do: run the project's own tests (a passing run marks the earlier changes tested),
 // or say what the stopped tasks left

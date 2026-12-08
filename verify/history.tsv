@@ -52,3 +52,15 @@ ts	id	event	commit	hash	note	result
 2026-12-08T18:09:14Z	test-signal	run	5ad7e74	5a7884f29fcc96b0	exit 0, 16.4 s	holds
 2026-12-08T18:09:30Z	history-keep	run	5ad7e74	9e4953e69164b022	exit 0, 16.6 s	holds
 2026-12-08T18:09:47Z	tested-after-verify	run	5ad7e74	53611028c0c1f1f3	exit 0, 16.4 s	holds
+2026-12-08T18:48:03Z	insight-post	run	995b6bf	656b2050f0d5cfd8	exit 0, 16.1 s	holds
+2026-12-08T18:48:20Z	insight-counts	run	995b6bf	656b2050f0d5cfd8	exit 0, 16.2 s	holds
+2026-12-08T18:48:36Z	insight-input	run	995b6bf	656b2050f0d5cfd8	exit 0, 16.4 s	holds
+2026-12-08T18:48:52Z	test-signal	run	995b6bf	925b37cb46b9733e	exit 0, 16.4 s	holds
+2026-12-08T18:49:09Z	history-keep	run	995b6bf	3000081fc19e2ace	exit 0, 16.4 s	holds
+2026-12-08T18:49:25Z	tested-after-verify	run	995b6bf	7395aa682b34effc	exit 0, 16.5 s	holds
+2026-12-08T18:53:23Z	insight-post	sync	995b6bf	656b2050f0d5cfd8	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	insight-counts	sync	995b6bf	656b2050f0d5cfd8	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	insight-input	sync	995b6bf	656b2050f0d5cfd8	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	test-signal	sync	995b6bf	925b37cb46b9733e	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	history-keep	sync	995b6bf	3000081fc19e2ace	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:24Z	tested-after-verify	sync	995b6bf	7395aa682b34effc	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds

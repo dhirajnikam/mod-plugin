@@ -25,12 +25,12 @@ const disk: Record<string, string> = {
   '/repo/.claude/skills/triage/SKILL.md': '---\nname: triage\ndescription: Sort new issues by area and urgency\ndisable-model-invocation: true\n---\n',
   // An earlier week of work, so the Overview's This week has something to say
   '/repo/.cockpit/history.json': JSON.stringify({ version: 1, flows: [
-    { id: 'h1', task: 'add rate limits to the login endpoint', startedAt: 1_699_700_000_000, endedAt: 1_699_700_900_000, ms: 900_000, status: 'done', reached: ['Understand', 'Implement', 'Verify'], ops: 6, add: 84, del: 12, decisions: 0, commit: 'a1b2c3d', turns: 1 },
-    { id: 'h2', task: 'session cookie refresh', startedAt: 1_699_800_000_000, endedAt: 1_699_801_500_000, ms: 1_500_000, status: 'done', reached: ['Understand', 'Implement'], ops: 9, add: 120, del: 30, decisions: 0, commit: '', turns: 3 },
-    { id: 'h0', task: 'move the auth config into env vars', startedAt: 1_699_650_000_000, endedAt: 1_699_651_800_000, ms: 1_800_000, status: 'done', reached: ['Understand', 'Implement'], ops: 4, add: 30, del: 22, decisions: 0, commit: '', turns: 4 },
+    { id: 'h1', task: 'add rate limits to the login endpoint', startedAt: 1_699_700_000_000, endedAt: 1_699_700_900_000, editAt: 1_699_700_500_000, testAt: 1_699_700_900_000, ms: 900_000, status: 'done', reached: ['Understand', 'Implement', 'Verify'], ops: 6, add: 84, del: 12, decisions: 0, commit: 'a1b2c3d', turns: 1 },
+    { id: 'h2', task: 'session cookie refresh', startedAt: 1_699_800_000_000, endedAt: 1_699_801_500_000, editAt: 1_699_801_500_000, ms: 1_500_000, status: 'done', reached: ['Understand', 'Implement'], ops: 9, add: 120, del: 30, decisions: 0, commit: '', turns: 3 },
+    { id: 'h0', task: 'move the auth config into env vars', startedAt: 1_699_650_000_000, endedAt: 1_699_651_800_000, editAt: 1_699_651_800_000, ms: 1_800_000, status: 'done', reached: ['Understand', 'Implement'], ops: 4, add: 30, del: 22, decisions: 0, commit: '', turns: 4 },
     { id: 'h4', task: 'try a redis session store', startedAt: 1_699_820_000_000, endedAt: 1_699_820_300_000, ms: 300_000, status: 'aborted', reached: ['Understand', 'Explore'], ops: 2, add: 0, del: 0, decisions: 0, commit: '' },
     { id: 'h5', task: 'rename the auth module', startedAt: 1_699_850_000_000, endedAt: 1_699_850_200_000, ms: 200_000, status: 'aborted', reached: ['Understand'], ops: 1, add: 0, del: 0, decisions: 0, commit: '' },
-    { id: 'h3', task: 'fix the flaky signup test', startedAt: 1_699_900_000_000, endedAt: 1_699_900_600_000, ms: 600_000, status: 'done', reached: ['Understand', 'Implement'], ops: 3, add: 9, del: 4, decisions: 0, commit: 'e4f5a6b', turns: 1 },
+    { id: 'h3', task: 'fix the flaky signup test', startedAt: 1_699_900_000_000, endedAt: 1_699_900_600_000, editAt: 1_699_900_600_000, ms: 600_000, status: 'done', reached: ['Understand', 'Implement'], ops: 3, add: 9, del: 4, decisions: 0, commit: 'e4f5a6b', turns: 1 },
   ], agents: [], commits: [] }),
 }
 function stand(on: any) {
@@ -91,12 +91,12 @@ function stand(on: any) {
   })
 }
 const pane = (w = 72) => ({ plugin: 'cockpit', surface: 'desktop', component: 'Pane', requestId: 'cockpit', props: { title: 'Cockpit', isFocused: true, bodyColumns: w, placement: 'dock', scroll: { offset: 0, bodyRows: 400 }, view: {} } })
-const dump = async ($: any, tab: string) => {
+const dump = async ($: any, tab: string, name = tab) => {
   await $.command.run({ command: 'cockpit', args: `tab ${tab}` } as never)
   const ui = await $.ui.mount(pane() as never)
   const tree = JSON.stringify(await ui.drawn())
   await ui.unmount()
-  return `@@${tab}@@${tree}@@end@@`
+  return `@@${name}@@${tree}@@end@@`
 }
 const prompt = async ($: any, text: string) => {
   await $.prompt.submit({ text, command: null, isMeta: false, origin: { kind: 'composer' } } as never)
@@ -108,6 +108,8 @@ test('draw the previews', { timeoutMs: 60_000 }, async ($, on) => {
   // A session start reads the earlier week from the history file
   await $.session.start({ source: 'startup', cwd: '/repo', surface: 'desktop', isInteractive: true } as never)
   await $.command.run({ command: 'cockpit', args: 'theme paper' } as never)
+  // Before any task: the week's tips under the now line
+  const week = await dump($, 'overview', 'week')
   await prompt($, 'Add rate limiting to the login route')
   await $.tool.call({ tool: 'Edit', file_path: '/repo/src/auth/login.ts', old_string: 'a', new_string: 'b\nc', tool_use_id: 'e1' } as never)
   await $.turn.complete({ answer: 'done', reason: 'answer', turnId: 'Add rate limiting to the login route', isAborted: false, durationMs: 64000 } as never)
@@ -116,7 +118,7 @@ test('draw the previews', { timeoutMs: 60_000 }, async ($, on) => {
   await $.agent.spawn({ tool_use_id: 'a1', prompt: 'review', description: 'Reviewer', subagentType: 'cockpit:reviewer', provider: { plugin: 'cockpit', tier: 'user' }, parentModel: 'x', background: true, fork: false } as never)
   await $.agent.spawn({ tool_use_id: 'a2', prompt: 'prove', description: 'Prover', subagentType: 'cockpit:prover', provider: { plugin: 'cockpit', tier: 'user' }, parentModel: 'x', background: true, fork: false } as never)
   await $.turn.complete({ agentId: 'ag2', answer: 'CASE PASS limit after 5 tries :: 429\nCASE PASS resets after a minute :: ok\nCASE PASS other routes untouched :: ok', reason: 'answer', turnId: 'ag2', isAborted: false, durationMs: 30000 } as never)
-  const shots = [await dump($, 'overview'), await dump($, 'agents'), await dump($, 'rules')]
+  const shots = [week, await dump($, 'overview'), await dump($, 'agents'), await dump($, 'rules')]
   expect(shots.join('')).toBe('')
 })
 '''

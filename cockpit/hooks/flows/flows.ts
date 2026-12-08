@@ -185,7 +185,8 @@ export function resumedFlow(s: Ph, now: number): Partial<Ph> {
 
 // A main-loop tool call as it starts: the running flow counts it and the step it reaches; the mirror keeps the step
 export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null, activity?: string, at?: number): Partial<Ph> {
-  const when = at === undefined ? {} : step === 'Implement' ? { editAt: at } : step === 'Verify' ? { testAt: at } : {}
+  // When it last edited; when it was tested is set only by a test run that passed (testedAll)
+  const when = at === undefined || step !== 'Implement' ? {} : { editAt: at }
   return {
     ...(activity === undefined ? {} : activityNow(activity)),
     ...(step && !s.reached.includes(step) ? { reached: [...s.reached, step] } : {}),
@@ -195,7 +196,7 @@ export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: n
 
 // A test run succeeded at `at`: every finished change before it, this session's and the history's, counts as tested
 export function testedAll(s: Ph, at: number): Partial<Ph> {
-  const mark = (f: Flow) => (f.status !== 'running' && (f.editAt ?? f.startedAt) <= at && (f.testAt ?? 0) < at ? { ...f, testAt: at } : f)
+  const mark = (f: Flow) => (typeof f.editAt === 'number' && f.editAt <= at && (f.testAt ?? 0) < at ? { ...f, testAt: at } : f)
   return { past: s.past.map(mark), flows: s.flows.map(mark) }
 }
 

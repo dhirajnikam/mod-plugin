@@ -19,9 +19,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `docs/images` are cut to their content.
 
 ### Changed
-- A shell command counts as running tests only when it runs a test runner or a test script (`rspec`, `phpunit`,
-  `make check`, `mvn verify`, `npm run ci` and the like), in any part of a chain; `grep test`, `ls tests` or
-  `git checkout -b test-x` no longer do. Steps, the spinner and the Overview all go by it.
+- A shell command counts as running tests only by what it runs: a test runner, a tool's test command (`rspec`,
+  `make check`, `mvn verify`, `python manage.py test` and the like) or a test script, in any part of a chain. Naming
+  "test" no longer does: `grep test`, `mkdir tests`, `npm install -D jest`, `export NODE_ENV=test`, and `npm ci` is an
+  install. Steps, the spinner and the Overview all go by it.
 
 ### Fixed
 - `.cockpit/history.json` is no longer written over by a session that never read it (its start hook skipped by

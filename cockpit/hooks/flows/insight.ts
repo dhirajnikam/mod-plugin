@@ -13,7 +13,12 @@ export type Week = { summary: string; tips: Tip[] }
 
 // The history is a file anyone can edit: a number that is not one counts as 0, never as text, NaN or 1e308
 const num = (x: unknown, max: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(max, Math.max(0, Math.trunc(x))) : 0)
-const took = (f: Flow) => (typeof f.ms === 'number' && Number.isFinite(f.ms) ? num(f.ms, WEEK) : f.endedAt !== undefined ? num(f.endedAt - f.startedAt, WEEK) : 0)
+// A task's time: its last turn's ms, or from start to end when it took more turns (ms holds only the last)
+const took = (f: Flow) => {
+  const span = typeof f.endedAt === 'number' ? num(f.endedAt - f.startedAt, WEEK) : 0
+  const ms = typeof f.ms === 'number' && Number.isFinite(f.ms) ? num(f.ms, WEEK) : span
+  return (f.turns ?? 1) > 1 ? Math.max(ms, span) : ms
+}
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 // Cut by characters, not UTF-16 units, so an emoji is never split in half
 const cut = (s: string, n: number) => {
@@ -25,7 +30,8 @@ const clean = (f: Flow): Flow => {
   const { editAt, testAt, ...rest } = f
   return {
     ...rest,
-    task: plain(typeof f.task === 'string' ? f.task : '').replace(/\s+/g, ' ').trim(),
+    // Direction overrides (U+202A-202E, U+2066-2069) could make a task's text read backwards in the pane
+    task: plain(typeof f.task === 'string' ? f.task : '').replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim(),
     reached: Array.isArray(f.reached) ? f.reached.filter(x => typeof x === 'string') : [],
     add: num(f.add, 1e7),
     del: num(f.del, 1e7),
@@ -36,38 +42,36 @@ const clean = (f: Flow): Flow => {
 }
 
 // The developer's finished flows (done or stopped) that started in the 7 days before now, each once, oldest first. A
-// task a plugin or a notification sent (it opens with markup) is not the developer's work and is left out
-export function weekOf(flows: unknown[], now: number): Flow[] {
+// task a plugin or a notification sent (it opens with markup) is not the developer's ask and is left out
+export const weekOf = (flows: unknown[], now: number) => workOf(flows, now).filter(f => !f.task.startsWith('<'))
+// Every finished flow of the week, sent ones too: the work Claude did after an agent's notice is still lines and changes
+function workOf(flows: unknown[], now: number): Flow[] {
   const byId = new Map<string, Flow>()
-  for (const x of flows) {
+  for (const x of Array.isArray(flows) ? flows : []) {
     const f = x as Flow
     if (!f || typeof f !== 'object' || typeof f.id !== 'string' || typeof f.startedAt !== 'number') continue
-    if (typeof f.task === 'string' && f.task.trim().startsWith('<')) continue
     if ((f.status === 'done' || f.status === 'aborted') && f.startedAt <= now && now - f.startedAt < WEEK) byId.set(f.id, clean(f))
   }
   return [...byId.values()].sort((a, b) => a.startedAt - b.startedAt)
 }
 
-// A flow changed the code: lines counted from its edits, or it reached Implement (a shell command that writes counts)
-export const isChange = (f: Flow) => f.add + f.del > 0 || f.reached.includes('Implement') || f.editAt !== undefined
-// A test ran after its last edit. Older records have no times: there Verify must come after Implement in its steps
-export function isTested(f: Flow) {
-  if (f.testAt !== undefined) return f.editAt === undefined || f.testAt > f.editAt
-  const v = f.reached.indexOf('Verify')
-  const i = f.reached.indexOf('Implement')
-  return f.editAt === undefined && v >= 0 && (i < 0 || v > i)
-}
+// A flow changed the code: it has an edit time and lines counted. A shell command that wrote outside the repository
+// counts no lines, and a record from before 0.18 has no times: neither is known to be a change, so neither counts
+export const isChange = (f: Flow) => typeof f.editAt === 'number' && f.add + f.del > 0
+// A test run passed after its last edit
+export const isTested = (f: Flow) => typeof f.testAt === 'number' && typeof f.editAt === 'number' && f.testAt > f.editAt
 
 export function insights(flows: unknown[], now: number): Week | null {
-  const week = weekOf(flows, now)
+  const work = workOf(flows, now)
+  const week = work.filter(f => !f.task.startsWith('<'))
   if (!week.length) return null
-  const add = week.reduce((a, f) => a + f.add, 0)
-  const del = week.reduce((a, f) => a + f.del, 0)
+  const add = work.reduce((a, f) => a + f.add, 0)
+  const del = work.reduce((a, f) => a + f.del, 0)
   const ms = week.reduce((a, f) => a + took(f), 0)
   const summary = `${count(week.length, 'task')} with Claude · ${hm(ms)}${add + del ? ` · +${add} −${del}` : ''}`
   const tips: Tip[] = []
   // Changes with no test run after the edit: the last ten changes, worth saying at half or more of at least three
-  const changes = week.filter(isChange).slice(-10)
+  const changes = work.filter(isChange).slice(-10)
   const untested = changes.filter(f => !isTested(f)).length
   if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `${untested} of the last ${changes.length} changes had no test run after the edit`, act: 'run the tests', action: 'verify' })
   // Tasks stopped part way, of the last ten
@@ -79,7 +83,7 @@ export function insights(flows: unknown[], now: number): Week | null {
   if (long.length >= 2) {
     const named = long.filter(f => f.task)
     const most = named.length ? named.reduce((a, f) => ((f.turns ?? 1) > (a.turns ?? 1) ? f : a)) : undefined
-    tips.push({ text: `${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''}`, act: 'plan the next big ask first: /cockpit flow plan' })
+    tips.push({ text: `${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''}`, act: 'before the next big ask, /cockpit flow plan' })
   }
   return { summary, tips: tips.slice(0, 2) }
 }
@@ -102,6 +106,6 @@ export function asksNow(o: { working: boolean; needs: boolean; changed: number; 
 // A length of time as "45m" or "2h 5m"; under a minute is "<1m", never "0m"
 export function hm(ms: number) {
   const m = Math.round(ms / 60_000)
-  if (m < 1) return '<1m'
+  if (!(m >= 1)) return '<1m'
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`
 }

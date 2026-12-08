@@ -46,16 +46,25 @@ what Claude is doing now, and shows only when it has a tip, since a count alone 
 the week in one line (`7 tasks with Claude · 1h 29m · +245 −69`) that wraps on a narrow pane, never cut; then at most
 two tips (one under 40 columns), each with the number behind it and what to do:
 
-- **untested changes**: half or more of at least three changes had no test run after their last edit (`3 of the last
-  4 changes had no test run after the edit`). A change is a task that edited a file, by an edit tool or a shell
-  command that writes; a test run is a test runner or a test script (`npm test`, `pytest`, `rspec`, `make check`,
-  `mvn verify`…), not a command that only reads or names "test". **Ask Claude to run the tests ›** starts one turn in
-  which Claude runs the project's own suite and changes nothing. A test command that succeeds covers the code as it is
-  now, so every change finished before it counts as tested and the tip clears, this session and the next; one that
-  fails changes nothing. While the current task's tests have passed, the tip waits, so it never argues with Checks;
+- **untested changes**: half or more of at least three changes had no passing test run after their last edit (`3 of
+  the last 4 changes had no test run after the edit`). A change is a task that edited files in the repository (an edit
+  time and lines counted; a command that wrote only to `/tmp` is none). A test run is decided by what runs, not by the
+  word: a test runner (`pytest`, `jest`, `rspec`…), a tool's test command (`npm test`, `go test`, `make check`,
+  `mvn verify`, `python manage.py test`…) or a test script (`./test.sh`, `python tests/x.py`); `mkdir tests`,
+  `npm install -D jest` or `export NODE_ENV=test` are not. **Ask Claude to run the tests ›** starts one turn in which
+  Claude runs the project's own suite and changes nothing. A test command that succeeds, in the main loop or a
+  subagent, covers the code as it is now, so every change made before it counts as tested and the tip clears, this
+  session and the next. One that fails changes nothing, and so does one whose exit is another command's
+  (`npm test | tail`, `npm test || true`). Records from before 0.18 carry no edit or test times and are left out of
+  this count. While the current task's tests have passed, the tip waits, so it never argues with Checks;
 - **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**;
 - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, with
-  `/cockpit flow plan` to plan the next big ask first.
+  `/cockpit flow plan` to use before the next big ask.
+
+Work Claude did after an agent's notice is no task of yours, so it is not counted or named, but its lines and changes
+are.
+
+![The Overview between tasks: This week with the untested tip and its button, and the stopped tip with its button](images/week.png)
 
 A tip's button is one press while you are free; while Claude works or something waits on you it is words only, as a
 press would start a turn. Steps show once a task has started; before any, the Overview has no five grey dots.
