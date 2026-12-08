@@ -9,7 +9,8 @@ type History = { flows: Flow[]; agents: Agent[]; commits: Commit[]; quiet?: stri
 const EMPTY: History = { flows: [], agents: [], commits: [] }
 
 // The repository's history: every finished flow and agent run, and Cockpit's commits, across sessions
-export async function saveHistory($: $) {
+// showTips: the hidden tips were turned back on, so the session's (empty) list replaces the file's
+export async function saveHistory($: $, o: { showTips?: boolean } = {}) {
   const dir = await cockpitDir($)
   if (!dir) return
   const s = await look($)
@@ -31,7 +32,7 @@ export async function saveHistory($: $) {
   const fails = latest('failAt')
   const tested = (f: Flow) => ({ ...f, ...(tests.has(f.id) ? { testAt: tests.get(f.id)! } : {}), ...(runs.has(f.id) ? { ranAt: runs.get(f.id)! } : {}), ...(fails.has(f.id) ? { failAt: fails.get(f.id)! } : {}) })
   const commits = [...s.commits, ...disk.commits.filter(c => !s.commits.some(x => x.sha === c.sha))]
-  const quiet = [...new Set([...(disk.quiet ?? []), ...s.quietTips])]
+  const quiet = o.showTips ? s.quietTips : [...new Set([...(disk.quiet ?? []), ...s.quietTips])]
   await writeHistory($, dir, { flows: dedupe(flows).map(tested).slice(-200), agents: dedupe(agents).slice(-100), commits: commits.slice(0, 50), ...(quiet.length ? { quiet } : {}) })
 }
 

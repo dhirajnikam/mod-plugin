@@ -43,6 +43,16 @@ const roots = new Map<string, { top: string; repos: string[] }>()
 export function rediscover() {
   roots.clear()
 }
+// A path is in the repository (or the session folder, outside one): relative, or under its root. Reads only what is
+// already known (the root found for this folder, else the folder itself), so it never starts a git call
+export async function inRepo($: $, path: string | undefined) {
+  if (!path) return false
+  if (!path.startsWith('/') && !path.startsWith('~')) return true
+  const cwd = await $.session.cwd().catch(() => '')
+  const root = roots.get(cwd)?.top || cwd
+  return !!root && path.startsWith(root.endsWith('/') ? root : `${root}/`)
+}
+
 export async function repoRoot($: $) {
   const cwd = await $.session.cwd().catch(() => '')
   let k = roots.get(cwd)

@@ -1,3 +1,4 @@
+import { saveHistory } from './core/history'
 import type { ThemeId } from '../types'
 import type { $ } from './core/core'
 import { set, look, openPane, setTheme } from './core/core'
@@ -72,6 +73,13 @@ export async function runCockpitCommand($: $, args: string) {
   if (verb === 'tab' && arg) {
     if (!isTab(arg)) return { text: `Tabs: ${TABS.map(x => (x.label.toLowerCase() === x.id ? x.id : `${x.id} (${x.label})`)).join(', ')}` }
     await openTab($, arg)
+  }
+  if (verb === 'tips') {
+    if (arg.toLowerCase() !== 'on') return { text: 'Use /cockpit tips on to show the Overview tips you hid in this repository' }
+    await set($, { quietTips: [] })
+    await saveHistory($, { showTips: true })
+    await showTab($, 'overview').catch(() => null)
+    return { text: 'Hidden tips are shown again in this repository' }
   }
   if (verb === 'focus') {
     const want = arg.toLowerCase()

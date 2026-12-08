@@ -345,8 +345,9 @@ export type Ph = {
     openCommit: string
     commitInfo: string
     collapsed: Record<string, boolean>
-    // When the untested tip's button sent its ask: once that turn ends with the tip still there, the pane says why
-    testAskAt: number
+    // What the untested tip's own ask saw: asked (its turn runs), failed, narrow, unknown or none (no test run); '' when
+    // no ask is pending. The pane says it once that turn ends with the tip still there; the next prompt clears it
+    testAsk: '' | 'asked' | 'failed' | 'narrow' | 'unknown' | 'none'
 
     treeSel: string
     more: boolean

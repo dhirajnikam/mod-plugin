@@ -76,3 +76,10 @@ ts	id	event	commit	hash	note	result
 2026-12-08T19:40:17Z	test-signal	run	48af5da	cb1be8abfa985eed	exit 0, 16.7 s	holds
 2026-12-08T19:40:34Z	history-keep	run	48af5da	8a6d425445b2de32	exit 0, 16.9 s	holds
 2026-12-08T19:40:51Z	tested-after-verify	run	48af5da	eaea486fcd8be256	exit 0, 16.7 s	holds
+2026-12-08T20:11:28Z	tested-after-verify	sync	560a598	eaea486fcd8be256	round 6: edits only by edit tools inside the repo, no catch-all test word, narrow by the runner's args, summary lines only, ask notes, tips on	holds
+2026-12-08T20:11:28Z	insight-post	run	560a598	3fb8102b9748fbf4	exit 0, 18.2 s	holds
+2026-12-08T20:11:46Z	insight-counts	run	560a598	3fb8102b9748fbf4	exit 0, 19 s	holds
+2026-12-08T20:12:05Z	insight-input	run	560a598	3fb8102b9748fbf4	exit 0, 17.7 s	holds
+2026-12-08T20:12:23Z	test-signal	run	560a598	b3beb6c9472be46b	exit 0, 18.9 s	holds
+2026-12-08T20:12:42Z	history-keep	run	560a598	895d8399187f2eb8	exit 0, 17.4 s	holds
+2026-12-08T20:12:59Z	tested-after-verify	run	560a598	eaea486fcd8be256	exit 0, 17.2 s	holds

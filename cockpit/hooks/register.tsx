@@ -16,7 +16,9 @@ import { goal } from './flows/goal'
 import { drawings } from './chat/drawings'
 import { carriesOn, promptQueued, promptOpens, promptRefused, promptStepped, turnCarries, turnStarts, turnEndFailed } from './flows/flow-hooks'
 import { turnEdited, turnEnded, resetTurns } from './flows/turns'
-import { toOp, isEditTool, stepOf, isTestRun } from './flows/tools'
+import { toOp, isEditTool } from './flows/tools'
+import { OWN_ASK } from './flows/insight'
+import { inRepo } from './core/repos'
 import { editLanded } from './flows/flows'
 import { toolStarted, toolFailed, toolDone, testRunDone, testRunFailed, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
@@ -91,6 +93,8 @@ export const register: Register = (on, options) => {
     if (carriesOn(e)) return next(e)
     const now = await $.clock.now()
     if (e.origin?.kind === 'composer') await personSpoke($, now)
+    // A new prompt of yours ends what the tip's ask has to say; the ask's own prompt starts it
+    await set($, s => ({ ui: { ...s.ui, testAsk: e.text.startsWith(OWN_ASK) ? 'asked' : '' } }))
     // Typed over a running turn: that turn and its flow go on; this one opens its own flow if a turn starts with it
     if (e.turnId) {
       const r = await next(e)
@@ -157,8 +161,9 @@ export const register: Register = (on, options) => {
     // Set before anything awaits, so a failure below does not lose it
     if (isEditTool(e.tool) || op?.op === 'Delete') turnEdited()
     // The edit landed: its lines count and the flow was edited now (a shell command that writes too)
-    // (never a read or a search, and not the rm of a chain that runs the tests)
-    if (isEditTool(e.tool) || op?.op === 'Delete' || (stepOf(e.tool, input) === 'Implement' && !isTestRun(String(input.command ?? '')))) await set($, s => editLanded(s, op, now))
+    // Only an edit tool's, to a file in the repository: a shell command's writes and deletes (a scratch file, /tmp,
+    // coverage output) cannot be told apart from noise, so they never make a task a change
+    if (isEditTool(e.tool) && (await inRepo($, op?.path))) await set($, s => editLanded(s, op, now))
     await toolDone($, e.tool, op)
     // A test run judged passed covers the code as it is now, so every change made before it counts as tested
     if (e.tool === 'Bash') await testRunDone($, input, r.result, now)

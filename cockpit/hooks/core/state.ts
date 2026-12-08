@@ -76,7 +76,7 @@ export const INITIAL: Ph = {
     openCommit: '',
     commitInfo: '',
     collapsed: {},
-    testAskAt: 0,
+    testAsk: '',
     treeSel: '',
     more: false,
     spawnOpen: false,

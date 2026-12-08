@@ -45,9 +45,9 @@ export const TIP_ASKS = {
 } as const
 // Hides a tip for this repository: kept in .cockpit/history.json's `quiet`, so it stays hidden next session
 async function hideTip($: $, action: string) {
-  await set($, s => ({ quietTips: [...new Set([...s.quietTips, action])], ui: { ...s.ui, testAskAt: 0 } }))
+  await set($, s => ({ quietTips: [...new Set([...s.quietTips, action])], ui: { ...s.ui, testAsk: '' } }))
   await saveHistory($)
-  await toast($, 'Tip hidden for this repository; remove "quiet" from .cockpit/history.json to bring it back')
+  await toast($, 'Tip hidden for this repository; /cockpit tips on brings it back')
 }
 export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`
 
@@ -104,7 +104,8 @@ export function Overview($: $, v: V) {
   const week = insights([...s.past, ...s.flows], v.now)
   const tips = visibleTips(week, { testedNow: vs.cases.length > 0 && !vs.fail && !vs.running, narrow: w < 40, quiet: s.quietTips })
   // The tip's own ask ran and the tip is still there: say why, once that turn is over
-  const unseen = s.ui.testAskAt > 0 && !s.isWorking && tips.some(x => x.action === 'verify')
+  const ASK_SAW = { failed: 'The tests failed: the tip stays until a run passes', narrow: 'That run covered one test or file, not the earlier changes', unknown: 'Cockpit could not read that run\'s result: run it on its own, not piped or in the background', none: 'Cockpit saw no test run it knows in that turn' } as const
+  const saw = !s.isWorking && s.ui.testAsk !== '' && s.ui.testAsk !== 'asked' ? ASK_SAW[s.ui.testAsk] : ''
   const busy = s.isWorking || needs !== ''
   const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length, history: s.past.length > 0 }).map(id => ASKS.find(a => a.id === id)!)
   const AskButton = (a: (typeof ASKS)[number], at: string) => (
@@ -239,10 +240,9 @@ export function Overview($: $, v: V) {
               </Text>
               {x.action && !busy && (
                 <Box paddingLeft={2} flexDirection="column">
-                  {x.action === 'verify' && unseen && <Text color={t.dim} wrap="wrap">Cockpit saw no test run it could read in that turn: a run piped on with no counts, or a test command it does not know</Text>}
+                  {x.action === 'verify' && saw && <Text color={t.dim} wrap="wrap">{saw}</Text>}
                   <Box columnGap={sp(v, 2)} flexWrap="wrap">
                     <Button key={`wk-${x.action}`} plain onPress={() => {
-                      if (x.action === 'verify') void setUi($, { testAskAt: 1 })
                       return submitPrompt($, TIP_ASKS[x.action!].prompt, () => void toast($, 'Could not ask Claude'))
                     }}>
                       <Text color={t.accent} bold>{TIP_ASKS[x.action].label}</Text>

@@ -73,16 +73,24 @@ export async function testRunDone($: $, input: Record<string, unknown>, result: 
   const out = typeof result === 'string' ? result : JSON.stringify(result ?? '')
   const verdict = bg ? 'unknown' : testExitCounts(cmd) ? 'pass' : outcomeOf(out)
   if (verdict === 'fail') return testRunFailed($, input, at)
+  const narrow = verdict === 'pass' && isNarrowRun(cmd)
+  await sawAsk($, verdict === 'pass' ? (narrow ? 'narrow' : '') : 'unknown')
   // A run of one file or one test covers the task it ran for, not the week
-  if (verdict === 'pass' && isNarrowRun(cmd)) await set($, s => testedRunning(s, at))
+  if (narrow) await set($, s => testedRunning(s, at))
   else if (verdict === 'pass') await testsPassed($, at)
   else await set($, s => ranAll(s, at))
   await saveHistory($)
 }
 
+// What the tip's own ask saw, while it is pending: the last test run of its turn decides
+async function sawAsk($: $, what: Ph['ui']['testAsk']) {
+  await set($, s => (s.ui.testAsk === '' ? {} : { ui: { ...s.ui, testAsk: what === '' ? '' : what } }))
+}
+
 // A test run that failed: an earlier run that could not be judged no longer hides the changes before it
 export async function testRunFailed($: $, input: Record<string, unknown>, at: number) {
   if (!isTestRun(String(input.command ?? ''))) return
+  await sawAsk($, 'failed')
   await set($, s => unjudged(s, at))
   await saveHistory($)
 }
@@ -99,6 +107,8 @@ export async function toolDone($: $, tool: string, op: FileOp | null) {
 // (null: no prompt of this load started it) with each file's lines then, and the flow it started in
 export async function mainTurnEnd($: $, e: { isAborted?: boolean | undefined; durationMs: number; answer?: string | undefined; turnId: string }, turn: { changed: boolean; atStart: string | null; linesWere: Changed[]; flow: string }) {
   const now = await $.clock.now()
+  // The tip's own ask ended without a test run Cockpit recognised
+  await set($, s => (s.ui.testAsk === 'asked' ? { ui: { ...s.ui, testAsk: 'none' } } : {}))
   // Everything here is the flow's the turn started in. A prompt sent as the turn ended may already have opened the
   // next (and closed this one as stopped): that one's steps and its working mark are not this turn's to end
   const flowId = turn.flow || ((await look($)).flows.at(-1)?.id ?? '')

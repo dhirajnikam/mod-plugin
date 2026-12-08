@@ -66,6 +66,7 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 | `/cockpit mode <auto\|ask\|off\|full>` | the judges decide, advise, or stay off; **full**: they decide everything and the autopilot runs [fully on its own](docs/autopilot.md#full-mode-fully-on-its-own) |
 | `/cockpit flow <plan\|task\|build\|docs\|check\|answer>` | put the current task on another [flow](docs/flows.md) (where its steps come from) |
 | `/cockpit focus [on\|off]` | hide or show Claude's tool activity in the chat |
+| `/cockpit tips on` | show the Overview tips you hid in this repository again |
 | `/cockpit theme <auto\|paper\|white\|black\|solarized\|nord>` | switch the theme |
 | `/cockpit:status`, `:insight`, `:standup`, `:ship-check`, `:handoff`, `:wrapup` | the [skills](docs/skills.md): ask in your own words, or by name |
 

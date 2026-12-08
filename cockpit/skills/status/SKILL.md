@@ -27,6 +27,8 @@ PR: <title · checks · review>   (leave this line out when there is no PR or gh
 Your call: <the one decision only the developer can make, or "none">
 ```
 
+"Last task" is the newest task the developer typed: skip tasks whose text starts with `<`, `Use the cockpit:` or `Cockpit asks:`. Name what came after it only as "then N agent notices".
+
 - Every number comes from a command you ran. Never guess a count.
 - A task text that starts with `<` was sent by a tool, not typed: describe it ("a plugin's message") instead of quoting it.
 - No preamble, no closing offer. If a source was missing, say so in the line it would have filled ("no Cockpit history yet").

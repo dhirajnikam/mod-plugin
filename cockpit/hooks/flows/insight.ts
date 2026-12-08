@@ -95,7 +95,8 @@ export function insights(flows: unknown[], now: number): Week | null {
     const most = named.length ? named.reduce((a, f) => ((f.turns ?? 1) > (a.turns ?? 1) ? f : a)) : undefined
     tips.push({ text: `${long.length} tasks took 3+ turns${most ? `, most "${cut(most.task, 32)}" (${most.turns})` : ''}`, act: 'before the next big ask, /cockpit flow plan' })
   }
-  return { summary, tips: tips.slice(0, 2) }
+  // Every tip that clears its bar: the pane drops the hidden ones, then shows two at most
+  return { summary, tips }
 }
 
 // The tips the pane shows: the untested tip waits while the current task's tests have passed, so it never argues with

@@ -31,10 +31,10 @@ const texts = (fs: unknown[]) => insights(fs, NOW)?.tips.map(t => t.text) ?? []
 test('a test run is what runs, never the word: runners, sub-commands, monorepo forms and test scripts count; naming "test" does not', () => {
   for (const c of ['npm test', 'cd /x && npm test', 'npm run test:unit', 'pnpm test', 'yarn test', 'bundle exec rspec', 'make check', 'make -C api test', 'mvn verify', './gradlew test', 'vendor/bin/phpunit', 'php vendor/bin/phpunit', 'go test ./...', 'cargo test', 'python -m pytest', 'pytest -l', 'npx vitest run', 'claude plugin test ./cockpit', 'CI=1 npm test', 'python manage.py test', 'bin/rails test', 'php artisan test', 'just test', 'bazel test //...', 'node --test', 'sudo -E time pytest -x', 'uv run pytest', './test.sh', 'bash scripts/run_tests.sh', 'python test_api.py', 'python -m unittest discover',
     'timeout 300 npm test', 'pnpm vitest run', 'pnpm exec vitest run', 'yarn jest', '(cd web && npm test)', 'pnpm -r test', 'pnpm --filter web test', 'npm --prefix web test', 'yarn workspace web test', 'turbo run test', 'nx run web:test', 'lerna run test', 'docker compose run --rm app pytest', 'node node_modules/.bin/jest', 'node --experimental-vm-modules node_modules/jest/bin/jest.js', 'xvfb-run npm test', 'sh -c "npm test"',
-    'ng test', 'xcodebuild -scheme App test', 'sbt test', 'hatch test', 'uv run --frozen pytest', 'npm run e2e', 'npm run -w web test', 'npm run test:suite', 'cargo test add', 'npm test -- -t init', 'docker exec web npm test'])
+    'ng test', 'xcodebuild -scheme App test', 'sbt test', 'hatch test', 'stack test', 'zig build test', 'pdm run pytest', 'rye run pytest', 'coverage run -m pytest', 'nyc mocha', 'c8 vitest run', 'cross-env CI=1 jest', 'dotenv -e .env.test -- jest', './gradlew testDebugUnitTest', 'npm run tests', 'uv run --frozen pytest', 'npm run e2e', 'npm run -w web test', 'npm run test:suite', 'cargo test add', 'npm test -- -t init', 'docker exec web npm test'])
     expect([c, isTestRun(c)]).toEqual([c, true])
   for (const c of ['grep -rn test src', 'ls tests', 'cat test.log', 'echo test', 'git checkout -b test-branch', 'npx tsc --noEmit', 'npm run lint', 'find . -name test', 'cat tests/x', 'rg test', 'mkdir tests', 'npm install -D jest', 'export NODE_ENV=test', 'curl http://localhost:3000/test', 'npm ci', 'jest --version', 'pytest --collect-only', 'npx jest --listTests', 'touch test.txt', 'rm -rf tests', 'docker build -t test .', 'pip install pytest', 'yarn add vitest', 'npm view jest',
-    'yarn check', 'npm run check', 'npm run ci', 'jest --clearCache', 'pytest --fixtures', 'command -v pytest', 'tox -l', 'nox -l', 'cargo test --no-run', 'node test/server.js', 'git commit -m "wip && pytest && done"', 'jest --watch', 'jest --showConfig', 'vitest list', 'vitest --ui', 'npm run test:watch', 'python tests/fixtures/gen.py', 'bash test-deploy.sh', './test_connection.sh', 'node tests/seed.js', 'make checkstyle', 'docker build -t test .', 'npm run test:ui', 'grep test x', 'test -f a'])
+    'yarn check', 'npm run check', 'npm run ci', 'jest --clearCache', 'pytest --fixtures', 'command -v pytest', 'tox -l', 'nox -l', 'cargo test --no-run', 'node test/server.js', 'git commit -m "wip && pytest && done"', 'jest --watch', 'jest --showConfig', 'vitest list', 'vitest --ui', 'npm run test:watch', 'python tests/fixtures/gen.py', 'bash test-deploy.sh', './test_connection.sh', 'node tests/seed.js', 'make checkstyle', 'docker build -t test .', 'npm run test:ui', 'grep test x', 'test -f a', 'npx eslint test', 'rubocop test', 'createdb test', 'mytool test'])
     expect([c, isTestRun(c)]).toEqual([c, false])
   // Its exit is the tests' only when nothing after it can replace it
   for (const c of ['npm test', 'npm test && echo ok', 'cd x && pytest', 'set -o pipefail; npm test | tail -20', 'npm test 2>&1'])
@@ -46,6 +46,10 @@ test('a test run is what runs, never the word: runners, sub-commands, monorepo f
   // Maven, bun, TAP; a test named for failing is not a failure
   expect([outcomeOf('Tests run: 5, Failures: 1, Errors: 0\n[INFO] BUILD FAILURE'), outcomeOf(' 9 pass\n 2 fail'), outcomeOf('ok 1 a\nnot ok 2 b\nOK'), outcomeOf('✓ shows an error when login fails\n 3 pass\n 0 fail'), outcomeOf('[INFO] BUILD SUCCESS')]).toEqual(['fail', 'fail', 'fail', 'pass', 'pass'])
   expect([isNarrowRun('pytest tests/test_a.py::test_one'), isNarrowRun('npm test -- -t init'), isNarrowRun('cargo test add'), isNarrowRun('go test ./...'), isNarrowRun('npm test')]).toEqual([true, true, true, false, false])
+  // Read from the runner's own words: a test file is narrow; a log file, a timeout -t or a whole folder is not
+  expect([isNarrowRun('pytest tests/test_a.py'), isNarrowRun('npm test > test_out.log'), isNarrowRun('pytest -t 30'), isNarrowRun('pytest tests/'), isNarrowRun('jest -t login')]).toEqual([true, false, false, false, true])
+  // A test named with a count is not a failure
+  expect(outcomeOf('  ✓ shows 3 errors on a bad form\nTests: 12 passed, 12 total')).toBe('pass')
   expect(stepOf('Bash', { command: 'bundle exec rspec' })).toBe('Verify')
   expect(stepOf('Bash', { command: 'grep -rn test src' })).toBe('Explore')
 })
@@ -113,14 +117,16 @@ test('stopped and many-turn tasks give their tips, at most two, each with what t
     flow('t1', H, { turns: 3 }), flow('t2', H / 2, { turns: 4 }),
   ]
   const w = insights(fs, NOW)!
-  expect(w.tips.map(t => t.text)).toEqual(['3 of the last 3 changes had no passing test run after the edit', '2 of the last 7 tasks were stopped part way'])
+  expect(visibleTips(w, { testedNow: false, narrow: false }).map(t => t.text)).toEqual(['3 of the last 3 changes had no passing test run after the edit', '2 of the last 7 tasks were stopped part way'])
+  // A hidden tip gives its slot to the next
+  expect(visibleTips(w, { testedNow: false, narrow: false, quiet: ['verify'] }).map(t => t.text)).toEqual(['2 of the last 7 tasks were stopped part way', '2 tasks took 3+ turns, most "task t2" (4)'])
   expect(w.tips[1]).toMatchObject({ act: 'Status shows what they left', action: 'status' })
   expect(insights(fs.slice(3), NOW)!.tips[1]).toEqual({ text: '2 tasks took 3+ turns, most "task t2" (4)', act: 'before the next big ask, /cockpit flow plan' })
   // A task whose name holds the command never gets the button
   const named = insights([flow('t1', H, { turns: 3, task: 'why does /cockpit test fail here' }), flow('t2', H / 2, { turns: 5, task: 'make /cockpit test runs it faster' })], NOW)!
   expect(named.tips[0]!.action).toBeUndefined()
   // The pane: the verify tip waits while current tests pass; a narrow pane shows one
-  expect(visibleTips(w, { testedNow: true, narrow: false }).map(t => t.action)).toEqual(['status'])
+  expect(visibleTips(w, { testedNow: true, narrow: false }).map(t => t.action)).toEqual(['status', undefined])
   expect(visibleTips(w, { testedNow: false, narrow: true })).toHaveLength(1)
   expect(visibleTips(null, { testedNow: false, narrow: false })).toEqual([])
 })
@@ -435,18 +441,24 @@ test('a read after a passing test changes nothing; one test of one file covers i
   await task([ed, { tool: 'Bash', command: 'rm -rf coverage && npm test' }, { tool: 'Read', file_path: '/repo/a.ts' }])
   await task([{ ...ed, file_path: '/repo/README.md' }])
   expect(tips()).toEqual([])
+  // A scratch file removed or written by the shell, or an edit outside the repository, after the run changes nothing
+  await task([ed, { tool: 'Bash', command: 'pytest tests/' }, { tool: 'Bash', command: 'rm /tmp/x' }, { tool: 'Write', file_path: '/tmp/notes.md', content: 'x' }])
+  expect(tips()).toEqual([])
   // One test of one file covers its own task, not the week
   await task([ed])
   await task([ed, { tool: 'Bash', command: 'pytest tests/test_a.py::test_one' }])
-  expect(saved(disk).flows.map((f: any) => typeof f.testAt === 'number')).toEqual([true, true, false, false, true])
+  expect(saved(disk).flows.map((f: any) => typeof f.testAt === 'number')).toEqual([true, true, true, true, false, true])
   // A piped run with no counts cannot be judged; a later failing run brings those changes back
   await task([ed])
   out = 'done'
   await task([ed, { tool: 'Bash', command: 'npm test | tail -3' }])
   expect(tips()).toEqual([])
+  await task([ed])
+  await task([ed])
+  expect(tips()).toEqual([])
   fail = true
   await task([{ tool: 'Bash', command: 'npm test' }])
-  expect(tips()[0]).toBe('4 of the last 7 changes had no passing test run after the edit')
+  expect(tips()[0]).toBe('5 of the last 10 changes had no passing test run after the edit')
   // Hidden for this repository, in its history file, so the next session keeps it hidden
   const p = await $.ui.mount(pane('terminal', 60) as never)
   await p.press({ key: 'wk-hide-verify' })
@@ -454,6 +466,39 @@ test('a read after a passing test changes nothing; one test of one file covers i
   expect(text(await p.drawn())).not.toContain('had no passing test run')
   await p.unmount()
   expect(saved(disk).quiet).toEqual(['verify'])
+  // and brought back, in the session and the file
+  await $.command.run({ command: 'cockpit', args: 'tips on' } as never)
+  expect(saved(disk).quiet).toBeUndefined()
+  const q = await $.ui.mount(pane('terminal', 60) as never)
+  expect(text(await q.drawn())).toContain('had no passing test run')
+  await q.unmount()
+})
+
+test('after the tip\'s own ask, the pane says what its turn saw, and the next prompt clears it', { timeoutMs: 20_000 }, async ($, on) => {
+  on('tool.call', async (_: unknown, e: any) => (e.tool === 'Bash' ? { result: 'Error: 2 failed', isError: true } : { result: 'done' }) as never)
+  on('prompt.submit', async (_: unknown, e: any) => ({ text: e.text }))
+  on('turn.complete', async () => ({ text: '' }))
+  on('model.complete', async () => ({ value: { isAnswered: false, reason: 'empty-reply' } }) as never)
+  stand(on, JSON.stringify({ version: 1, flows: [flow('1', 3 * H, { edit: true }), flow('2', 2 * H, { edit: true }), flow('3', H, { edit: true })], agents: [], commits: [] }))
+  await $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never)
+  const turn = async (t: string, calls: any[]) => {
+    await $.prompt.submit({ text: t, command: null, isMeta: false, origin: { kind: 'composer' } } as never)
+    await $.turn.start({ text: t, turnId: t } as never).catch(() => null)
+    for (const c of calls) await $.tool.call({ tool_use_id: `${t}-${c.command}`, ...c } as never).catch(() => null)
+    await $.turn.complete({ answer: 'ok', reason: 'answer', turnId: t, isAborted: false, durationMs: 5000 } as never)
+  }
+  const drawn = async () => {
+    const p = await $.ui.mount(pane('terminal', 60) as never)
+    const d = text(await p.drawn())
+    await p.unmount()
+    return d
+  }
+  await turn(TIP_ASKS.verify.prompt, [{ tool: 'Bash', command: 'npm test' }])
+  expect(await drawn()).toContain('The tests failed: the tip stays until a run passes')
+  await turn(TIP_ASKS.verify.prompt, [{ tool: 'Bash', command: 'ls' }])
+  expect(await drawn()).toContain('Cockpit saw no test run it knows in that turn')
+  await turn('fix the login', [])
+  expect(await drawn()).not.toContain('Cockpit saw no test run')
 })
 
 test('two sessions open: the one that did not see the test run keeps the other\'s test marks when it saves', { timeoutMs: 20_000 }, async ($, on) => {

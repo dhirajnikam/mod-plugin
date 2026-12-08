@@ -47,9 +47,9 @@ the week in one line (`7 tasks with Claude · 1h 29m · +245 −69`) that wraps 
 two tips (one under 40 columns), each with the number behind it and what to do:
 
 - **untested changes**: half or more of at least three changes had no passing test run after their last edit (`3 of
-  the last 4 changes had no passing test run after the edit`). A change is a task whose edits landed in the
-  repository, the main loop's or a subagent's (an edit time and lines counted); a refused or failed edit, or a command
-  that wrote only to `/tmp`, is none. A test run is decided by what runs, not by the word: a test runner (`pytest`,
+  the last 4 changes had no passing test run after the edit`). A change is a task whose edit tools changed files
+  in the repository, the main loop's or a subagent's; a refused or failed edit, a file outside the repository, or a
+  shell command's writes and deletes (scratch files, `/tmp`, build output) are none. A test run is decided by what runs, not by the word: a test runner (`pytest`,
   `jest`, `rspec`…), a tool's test command (`npm test`, `pnpm -r test`, `go test`, `make check`, `nx run web:test`,
   `python manage.py test`…), a runner by its path (`node node_modules/.bin/jest`) or a test script (`./test.sh`);
   `mkdir tests`, `npm install -D jest`, `jest --watch` or `tox -l` are not. A run that passed, by its own exit or, when
@@ -59,8 +59,9 @@ two tips (one under 40 columns), each with the number behind it and what to do:
   records from before 0.18, which carry no edit or test times, are left out too. A run of one file or one test
   (`pytest tests/test_a.py::test_one`, `-k`, `-t`) covers only its own task. **Ask Claude to run the tests ›** starts one turn in which Claude
   runs the project's own suite on its own and changes nothing; if that turn ends with the tip still there, the pane
-  says Cockpit saw no run it could read. **Hide this tip** turns it off for this repository (kept as `quiet` in
-  `.cockpit/history.json`; delete it to bring the tip back). While the current task's tests have passed, the tip
+  says why (the tests failed, the run covered one test, its result could not be read, or no test run was seen), until
+  your next prompt. **Hide this tip** turns it off for this repository (kept as `quiet` in
+  `.cockpit/history.json`); `/cockpit tips on` brings it back. While the current task's tests have passed, the tip
   waits, so it never argues with Checks;
 - **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**; a stop
   followed within 5 minutes by your next task was a rephrase: it is not a stop, and the two asks are one task;

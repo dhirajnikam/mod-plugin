@@ -15,6 +15,7 @@ import { agentSpec, startOf, registerIsolated, worktreeToRun, keepWorktree, meas
 import { startBegun, isOwnStart, handoffSent, takeHandoff, nextHandoff, plainType, pipelineStarting, planTaken, spawned, testedAgent } from './registry'
 import { EDIT_TOOLS } from '../flows/tools'
 import { reachStep, editLanded } from '../flows/flows'
+import { inRepo } from '../core/repos'
 import { onFlow } from '../flows/flows-io'
 
 // The agents the Agents tab keeps
@@ -332,7 +333,7 @@ export async function agentToolDone($: $, tool: string, input: Record<string, un
   if (!EDIT_TOOLS.includes(tool)) return
   await updateMemory($, String(input.file_path ?? input.notebook_path ?? ''))
   // The running flow was edited now, so a test run before this edit does not cover it
-  if (op) await set($, s => editLanded(s, op, at))
+  if (op && (await inRepo($, op.path))) await set($, s => editLanded(s, op, at))
 }
 
 // Tests an agent's run: the Verify pipeline (the Prover proves it works, then the Breaker tries to break it), briefed
