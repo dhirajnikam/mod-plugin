@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-09
+
 ### Added
 - **This week** on the Overview: at most two tips from your last 7 days of work with Claude, right under what Claude
   is doing now, each with its number and what to do: changes after which Cockpit saw no passing test run (**Ask
@@ -25,7 +27,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `make check`, `mvn verify`, `python manage.py test` and the like) or a test script, in any part of a chain. Naming
   "test" no longer does: `grep test`, `mkdir tests`, `npm install -D jest`, `export NODE_ENV=test`, and `npm ci` is an
   install. Steps, the spinner and the Overview all go by it. A run passed only when its exit is its own: piped on,
-  after `||` or in the background, it proves nothing, and the tip says how many changes had such a run.
+  after `||` or in the background, it marks no pass, but its changes are left out of the count, and the tip names them only when it shows for others.
 
 ### Fixed
 - `.cockpit/history.json` is no longer written over by a session that never read it (its start hook skipped by
@@ -552,7 +554,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   mode, judges for Claude's questions, tester subagents, agents, and a Git tab with several accounts.
 - `ui-template`, the earlier mod, and `design/`, the design Cockpit is built from.
 
-[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.17.0...main
+[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.18.0...main
+[0.18.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.0...v0.16.1

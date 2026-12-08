@@ -10,18 +10,18 @@ const lines = (s: string) => s.replace(/\r/g, '').split('\n')
 // test`, `npm test`, `make check`, `nx run web:test`, `python manage.py test`), a runner run by path (`node
 // node_modules/.bin/jest`), or a test script (`./test.sh`, `python test_api.py`). Installing, listing, watching, help
 // or a version is not a run
-const RUNNER = /^(jest|vitest|pytest|py\.test|nextest|rspec|phpunit|pest|mocha|ava|karma|ctest|tox|nox|behave|cucumber(-js)?|testem|tap|unittest)$/
+const RUNNER = /^(jest|vitest|pytest|py\.test|nextest|rspec|phpunit|pest|mocha|ava|karma|ctest|tox|nox|behave|cucumber(-js)?|testem|tap|unittest|gotestsum|ginkgo|jasmine|bats)$/
 const SUB: Record<string, RegExp> = {
   go: /^test$/, cargo: /^(test|t|nextest)$/, dotnet: /^test$/, swift: /^test$/, mix: /^test$/, deno: /^test$/, flutter: /^test$/, dart: /^test$/,
   bun: /^test$/, rake: /^(test|spec)[\w:]*$/, rails: /^test(:\w+)?$/, poe: /^test[\w:-]*$/, sail: /^test$/, just: /^test\w*$/, bazel: /^test$/, bazelisk: /^test$/, task: /^test\w*$/,
   composer: /^test$/, cypress: /^run$/, playwright: /^test$/, ng: /^test$/, hatch: /^test$/, stack: /^test$/, cabal: /^test$/,
-  lein: /^test$/, gleam: /^test$/, meson: /^test$/, ninja: /^test$/,
+  lein: /^test$/, gleam: /^test$/, meson: /^test$/, ninja: /^test$/, dune: /^test$/, rush: /^test$/,
 }
 const PM = /^(npm|pnpm|yarn|bun)$/
 const PM_FLAG_ARG = /^(--prefix|-C|--dir|--filter|-F|--workspace|-w)$/
 const MONO = /^(turbo|nx|lerna)$/
 const BUILD = /^(mvn|mvnw|gradle|gradlew|xcodebuild|sbt|ant)$/
-const WRAP = /^(sudo|time|nice|env|npx|pnpx|bunx|exec|xvfb-run|nohup|stdbuf|caffeinate|nyc|c8|cross-env|dotenv)$/
+const WRAP = /^(sudo|time|nice|env|npx|pnpx|bunx|uvx|exec|xvfb-run|nohup|stdbuf|caffeinate|nyc|c8|cross-env|dotenv)$/
 const INTERP = /^(bash|sh|zsh|python[\d.]*|node|ruby|perl|php)$/
 const CONTAINER = /^(docker|podman|docker-compose)$/
 // A flag anywhere, or a sub-command right after the program, that means no tests run
@@ -43,12 +43,16 @@ function runsTests(part: string): boolean {
     else if (w[0] === 'bundle' && w[1] === 'exec') drop(2)
     else if (/^(uv|poetry|pipenv|hatch|pdm|rye)$/.test(w[0] ?? '') && w[1] === 'run') { drop(2); while (w[0]?.startsWith('-')) drop(1) }
     else if (w[0] === 'coverage' && w[1] === 'run') { drop(2); if ((w[0] as string | undefined) === '-m') drop(1) }
-    else if (/^python[\d.]*$/.test(w[0] ?? '') && w[1] === '-m') drop(2)
+    else if (/^(python[\d.]*|py)$/.test(w[0] ?? '') && w[1] === '-m') drop(2)
+    else if (/^(conda|mamba|micromamba)$/.test(w[0] ?? '') && w[1] === 'run') { drop(2); while (w[0]?.startsWith('-')) drop(/^(-n|--name|-p|--prefix)$/.test(w[0]) ? 2 : 1) }
     else if (PM.test(w[0] ?? '') && /^(exec|dlx|x)$/.test(w[1] ?? '')) drop(2)
     else break
   }
-  const prog = leaf(w[0] ?? '')
+  // npm.cmd, gradlew.bat: the program, not its Windows wrapper
+  const prog = leaf(w[0] ?? '').replace(/\.(cmd|exe|bat)$/i, '')
   let args = w.slice(1)
+  // mvn install and gradle build run the tests on the way
+  if (/^(mvn|mvnw|gradle|gradlew)$/.test(prog) && args.some(a => /^(install|package|build)$/.test(a)) && !args.some(a => NOT_A_RUN.test(a) || /^-x$/.test(a))) return true
   if (!prog || args.some(a => NOT_A_RUN.test(a)) || NOT_A_RUN_SUB.test(args[0] ?? '')) return false
   if (/^(tox|nox)$/.test(prog)) {
     // An environment or session that is not a test one (tox -e lint, nox -s docs) runs no tests
@@ -83,13 +87,15 @@ function runsTests(part: string): boolean {
     }
     const sub = args[0] ?? ''
     if (/^(test|t|tst)$/.test(sub)) return true
+    // pnpm playwright test, yarn cypress run, bun vitest run: a runner the package manager starts
+    if (RUNNER.test(sub) || SUB[sub]?.test(args[1] ?? '')) return true
     // pnpm turbo test, yarn nx test web: the monorepo tool's own command
     if (MONO.test(sub)) return runsTests(args.join(' '))
     let rest = sub === 'run' || sub === 'run-script' ? args.slice(1) : prog === 'npm' || prog === 'bun' ? [] : RUNNER.test(sub) ? ['test'] : args
     while (rest.length && rest[0]!.startsWith('-')) rest = PM_FLAG_ARG.test(rest[0]!) ? rest.slice(2) : rest.slice(1)
     const script = rest[0]
     if (script && RUNNER.test(script)) return true
-    return !!script && /^(tests?|e2e|spec)([:._-][\w-]+)*$/.test(script) && !/(^|[:._-])(watch|dev|ui|setup|build|clean|lint|types?)($|[:._-])/.test(script)
+    return !!script && /^(tests?|e2e|spec|unit)([:._-][\w-]+)*$/.test(script) && !/(^|[:._-])(watch|dev|ui|setup|build|clean|lint|types?)($|[:._-])/.test(script)
   }
   if (prog === 'make') return args.some(a => /^(tests?|check|tests?[-_][\w-]+)$/.test(a))
   if (MONO.test(prog)) return args.some(a => /^(test|[\w@/.-]+:test)$/.test(a))
@@ -106,7 +112,10 @@ function runsTests(part: string): boolean {
   return w[0]!.includes('/') && TEST_SCRIPT.test(prog)
 }
 // A part of a chain and the operator that follows it ('' for the last); quotes keep their operators
-const chain = (cmd: string) => {
+// A heredoc's body is text, not commands (`cat <<EOF > run.sh` holding npm test runs nothing), and a trailing `;` or
+// newline ends the chain
+const chain = (raw: string) => {
+  const cmd = raw.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g, '$3').replace(/[\s;]+$/, '')
   const parts: { cmd: string; then: string }[] = []
   let at = 0
   let q = ''
@@ -134,8 +143,16 @@ export const testExitCounts = (cmd: string): boolean => {
   if (first < 0) return false
   // After `||` the run may never have happened (`true || npm test` exits 0 with no test run)
   if (first > 0 && ps[first - 1]!.then === '||') return false
-  // `cd ../other && npm test` ran another project's suite
-  if (ps.slice(0, first).some(p => /^\s*(cd|pushd)\s+\.\.(\/|\s|$)/.test(p.cmd))) return false
+  // Another folder, or the tree changed under the run: `cd ../other && npm test`, `(cd /x && npm test)`, `git stash &&
+  // npm test`, `npm --prefix /x test`, `make -C ../other test`. A folder inside (`cd web`) is fine
+  const away = (p: string) => /^(\.\.|\/|~|\$)/.test(p)
+  for (const p of ps.slice(0, first + 1)) {
+    const w = words(p.cmd.trim().replace(/^\(+/, ''))
+    if (/^(cd|pushd)$/.test(w[0] ?? '') && (w.length < 2 || away(w[1]!))) return false
+    if (w[0] === 'git' && /^(stash|checkout|switch|reset)$/.test(w[1] ?? '')) return false
+  }
+  const rw = words(ps[first]!.cmd)
+  if (rw.some((x, k) => /^(--prefix|-C|--dir|--cwd)$/.test(x) && away(rw[k + 1] ?? '')) || rw.some(x => /^--(prefix|dir|cwd)=/.test(x) && away(x.replace(/^[^=]*=/, '')))) return false
   if (!ps.slice(first).every(p => p.then === '' || p.then === '&&' || (p.then === '|' && pipefail))) return false
   // sh -c "...": the inner command's exit is the shell's
   const w = words(ps[first]!.cmd.trim())
@@ -173,7 +190,8 @@ export function isNarrowRun(cmd: string) {
 
 // A file a test could cover, by its path from the repository root: not a doc, a picture or a licence, not under a
 // dot folder (.cockpit, .github, .vscode; an agent's worktree under .claude/worktrees is code), not a lock file, a
-// snapshot or VERSION, and not vendored or build output (node_modules anywhere; dist, build, target, coverage at the top). Told by its name: docs/site.ts is
+// snapshot or VERSION, not a stylesheet, a page or a translation, and not vendored or build output (node_modules,
+// dist, vendor, third_party anywhere; build, target, coverage at the top). Told by its name: docs/site.ts is
 // code, and so are requirements.txt and CMakeLists.txt
 export function needsTest(rel: string) {
   const p = rel.replace(/\\/g, '/').replace(/^\.\//, '')
@@ -181,7 +199,9 @@ export function needsTest(rel: string) {
   const name = segs.at(-1) ?? ''
   if (/^\.claude\/worktrees\/[^/]+\/./.test(p)) return needsTest(segs.slice(3).join('/'))
   if (segs.some(seg => seg.startsWith('.') && seg !== '.' && seg !== '..')) return false
-  if (segs.includes('node_modules') || /^(dist|build|target|out|coverage|__pycache__)$/.test(segs[0] ?? '')) return false
+  if (segs.some(seg => /^(node_modules|dist|vendor|third_party|__pycache__)$/.test(seg)) || /^(build|target|out|coverage)$/.test(segs[0] ?? '')) return false
+  // Styles, pages and translations: no unit test covers how they look or read
+  if (/\.(css|scss|sass|less|styl|html?)$/i.test(name) || segs.some(seg => /^(locales?|i18n|translations?|lang)$/.test(seg))) return false
   // Lock files, snapshots and a version file: written by tools, not code a test covers
   if (/(\.lock|-lock\.json|-lock\.yaml|\.sum|\.snap)$|^(VERSION|Gemfile\.lock|poetry\.lock)$/.test(name)) return false
   if (/^(requirements.*|constraints.*|CMakeLists)\.txt$/i.test(name)) return true

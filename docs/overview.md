@@ -47,28 +47,10 @@ what Claude is doing now, and shows only when it has a tip, since a count alone 
 the week in one line (`7 tasks with Claude · 1h 29m · +245 −69`) that wraps on a narrow pane, never cut; then at most
 two tips (one under 40 columns), each with the number behind it and what to do:
 
-- **untested changes**: Cockpit saw no passing test run after half or more of at least three changes (`Cockpit saw no
-  passing test run after 3 of the last 4 changes`). The line says only what Cockpit saw, so it stays true when it
-  cannot tell; when some of those changes had a test run Cockpit could not read, it says how many (`; all of them had
-  tests run piped or in the background, which Cockpit cannot read`). A change is a task whose edit tools changed a file a test could cover, in the repository, the main
-  loop's or a subagent's. Docs, pictures and licences (`README.md`, `CHANGELOG.md`, `docs/guide.md`), dot folders
-  (`.cockpit`, `.github`), lock files, snapshots and `VERSION`, `node_modules`, and `dist`, `build`, `target` and
-  `coverage` at the top, files outside the repository, refused or
-  failed edits, and anything a shell command wrote are none. A test run is decided by what runs, not by the word: a test
-  runner (`pytest`, `jest`, `rspec`…), a tool's test command (`npm test`, `pnpm -r test`, `go test`, `make check`,
-  `nx run web:test`, `./manage.py test`, `deno task test`…), a runner by its path (`node node_modules/.bin/jest`) or
-  a test script (`./test.sh`); `mkdir tests`, `npm install -D jest`, `jest --watch`, `tox -e lint` or
-  `mvn test -DskipTests` or `npm test --if-present` are not. A run passed when its exit is its own: not piped on (`npm test | tail`), not after
-  `||` or a `cd ..`, not followed by `|| true` or `; echo`, not in the background. Such a run covers every change made before it,
-  this session and the next; a run of part of the suite covers only its own task, and only a positive sign makes
-  one: `path::name`, a filter flag (`-k`, `-t`, `--onlyChanged`, `-Dtest=`, `-pl`), a test file (`a.test.ts`,
-  `test_a.py`) or a name right after `jest`, `vitest`, `bun test` or `cargo test`. Any other run leaves the changes counted. Records from before 0.18
-  carry no edit or test times and are left out. **Ask Claude to run the tests ›** starts one turn in which Claude
-  runs the project's own suite on its own and changes nothing; if that turn ends with the tip still there, the pane
-  says why (the tests failed, Cockpit took the run for part of the suite, its exit was not its own, or no test run was seen),
-  until your next prompt. **Hide** turns the tip off for this repository (kept as `quiet` in
-  `.cockpit/history.json`); `/cockpit tips on` brings it back. While the current task's tests have passed, the tip
-  waits, so it never argues with Checks;
+- **untested changes**: Cockpit saw no passing test run, and no test run at all, after half or more of at least three
+  changes (`Cockpit saw no passing test run after 3 of the last 4 changes`), with **Ask Claude to run the tests ›**
+  (one turn: Claude runs the suite on its own and changes nothing) and **Hide** (`/cockpit tips on` brings it back).
+  What counts as a change and as a test run is in [How the untested tip reads your work](#how-the-untested-tip-reads-your-work);
 - **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**; a stop
   followed within 5 minutes by your next task was a rephrase: it is not a stop, and the two asks are one task;
 - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, with
@@ -93,6 +75,27 @@ changed; Status before any task (and Standup once there is work in the history);
 a clean tree. It hides while Claude works or something waits on you. All six (Status, Insight, Standup, Ship check,
 Handoff, Wrap up) are the first row under **More**, which takes the quick line's place while open. A press sends Claude a short prompt that names the skill (`Use the cockpit:status skill: where
 does my work stand?`) and starts a turn.
+
+## How the untested tip reads your work
+
+- **A change** is a task whose edit tools changed a file a test could cover, in the repository, the main loop's or a
+  subagent's. None of these are: docs, pictures and licences (`README.md`, `docs/guide.md`); stylesheets, pages and
+  translations (`.css`, `.html`, `locales/`); dot folders (`.cockpit`, `.github`); lock files, snapshots and
+  `VERSION`; `node_modules`, `dist`, `vendor` and `third_party` anywhere, and `build`, `target` and `coverage` at the
+  top; files outside the repository; refused or failed edits; anything a shell command wrote; Cockpit's own asks.
+- **A test run** is decided by what runs, not by the word: a runner (`pytest`, `jest`, `playwright`…), a tool's test
+  command (`npm test`, `go test`, `make check`, `./gradlew build`, `mvn install`…), a runner by its path or a test
+  script (`./test.sh`). `mkdir tests`, `npm install -D jest`, `jest --watch`, `tox -e lint`, `mvn test -DskipTests`,
+  `npm test --if-present` and a heredoc that holds a test command are not.
+- **A pass** is a run whose exit is its own: not piped on (`npm test | tail`), not after `||`, not followed by
+  `|| true`, not in the background, and not in another folder or tree (`cd ../other`, `npm --prefix /x`,
+  `git stash`). It covers every change before it, this session and the next; a run of part of the suite (`path::name`,
+  `-k`, `-t`, `-Dtest=`, `-pl`, a test file, a name right after `jest` or `cargo test`) covers only its own task.
+- **A run Cockpit cannot read** (piped on, in the background) passed as far as you know: its changes are left out of
+  the count, and named only when the tip shows for others (`; 2 more had tests run piped or in the background`).
+- If the button's turn ends with the tip still there, the pane says why until your next prompt: the tests failed,
+  Cockpit took the run for part of the suite, its exit was not its own, or no test run was seen. While the current
+  task's tests have passed, the tip waits, so it never argues with Checks. Records from before 0.18 are left out.
 
 ## Codebase guide
 

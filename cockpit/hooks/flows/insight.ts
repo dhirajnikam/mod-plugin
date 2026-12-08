@@ -32,9 +32,9 @@ const clean = (f: Flow): Flow => {
     add: num(f.add, 1e7),
     del: num(f.del, 1e7),
     ...(f.turns !== undefined ? { turns: num(f.turns, 999) } : {}),
-    ...(typeof editAt === 'number' ? { editAt } : {}),
-    ...(typeof testAt === 'number' ? { testAt } : {}),
-    ...(typeof blindAt === 'number' ? { blindAt } : {}),
+    ...(Number.isFinite(editAt) ? { editAt } : {}),
+    ...(Number.isFinite(testAt) ? { testAt } : {}),
+    ...(Number.isFinite(blindAt) ? { blindAt } : {}),
   }
 }
 
@@ -76,18 +76,21 @@ export function insights(flows: unknown[], now: number): Week | null {
   if (!work.length) return null
   const add = work.reduce((a, f) => a + f.add, 0)
   const del = work.reduce((a, f) => a + f.del, 0)
-  const ms = week.reduce((a, f) => a + took(f), 0)
+  // Time and lines from the same work: your tasks, and Claude's after agents' notices and Cockpit's own asks
+  const ms = [...week, ...work.filter(f => isSent(f.task))].reduce((a, f) => a + took(f), 0)
   // A week of only the work after agents' notices still has its numbers; it is just no task of yours
   const summary = `${week.length ? `${count(week.length, 'task')} with Claude` : 'Claude after agent notices'} · ${hm(ms)}${add + del ? ` · +${add} −${del}` : ''}`
   const tips: Tip[] = []
   // Changes with no passing test run that Cockpit saw after the edit: the last ten changes, worth saying at half or more of at least three
   // Cockpit's own asks wrote notes no test covers: not changes either
   const changes = work.filter(f => isChange(f) && !isOwnAsk(f.task)).slice(-10)
+  // A change with a test run after it that Cockpit could not read (piped on, in the background) was tested as far as
+  // the developer knows: it is not counted, only named, so the tip is never about work they watched pass
   const missed = changes.filter(f => !isTested(f))
-  const untested = missed.length
-  // Those with a test run after the edit that Cockpit could not read: the reason, so the number reads as Cockpit's eyes
-  const blind = missed.filter(f => typeof f.blindAt === 'number' && f.blindAt >= f.editAt!).length
-  const why = blind ? `; ${blind === untested ? 'all of them' : blind} had tests run piped or in the background, which Cockpit cannot read` : ''
+  const ran = (f: Flow) => typeof f.blindAt === 'number' && f.blindAt >= f.editAt!
+  const untested = missed.filter(f => !ran(f)).length
+  const blind = missed.length - untested
+  const why = blind ? `; ${blind} more had tests run piped or in the background` : ''
   if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `Cockpit saw no passing test run after ${untested} of the last ${changes.length} changes${why}`, act: 'run the tests', action: 'verify' })
   // Tasks stopped part way, of the last ten
   const last = week.slice(-10)

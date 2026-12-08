@@ -73,6 +73,7 @@ export async function testRunDone($: $, input: Record<string, unknown>, at: numb
   const trusted = input.run_in_background !== true && testExitCounts(cmd)
   const narrow = trusted && isNarrowRun(cmd)
   await sawAsk($, !trusted ? 'unknown' : narrow ? 'narrow' : '')
+  if (trusted) await set($, s => ({ ui: { ...s.ui, testFailed: false } }))
   if (!trusted) {
     await set($, s => blindRun(s, at))
     await saveHistory($)
@@ -89,7 +90,9 @@ async function sawAsk($: $, what: Ph['ui']['testAsk']) {
 
 // A test run that failed: the tip's ask, if pending, says so
 export async function testRunFailed($: $, input: Record<string, unknown>) {
-  if (isTestRun(String(input.command ?? ''))) await sawAsk($, 'failed')
+  if (!isTestRun(String(input.command ?? ''))) return
+  await sawAsk($, 'failed')
+  await set($, s => ({ ui: { ...s.ui, testFailed: true } }))
 }
 
 export async function toolDone($: $, tool: string, op: FileOp | null) {

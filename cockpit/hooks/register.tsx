@@ -94,7 +94,7 @@ export const register: Register = (on, options) => {
     const now = await $.clock.now()
     if (e.origin?.kind === 'composer') await personSpoke($, now)
     // A new prompt of yours ends what the tip's ask has to say; the ask's own prompt starts it
-    await set($, s => ({ ui: { ...s.ui, testAsk: e.text.startsWith(OWN_ASK) ? 'asked' : '' } }))
+    await set($, s => ({ ui: { ...s.ui, testAsk: e.text.startsWith(OWN_ASK) ? 'asked' : '', testFailed: false } }))
     // Typed over a running turn: that turn and its flow go on; this one opens its own flow if a turn starts with it
     if (e.turnId) {
       const r = await next(e)

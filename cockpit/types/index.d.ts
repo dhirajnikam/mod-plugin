@@ -346,6 +346,8 @@ export type Ph = {
     // What the untested tip's own ask saw: asked (its turn runs), failed, narrow, unknown or none (no test run); '' when
     // no ask is pending. The pane says it once that turn ends with the tip still there; the next prompt clears it
     testAsk: '' | 'asked' | 'failed' | 'narrow' | 'unknown' | 'none'
+    // The current task's last test run failed: Steps marks Verify so
+    testFailed?: boolean
 
     treeSel: string
     more: boolean

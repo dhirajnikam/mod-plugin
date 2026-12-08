@@ -58,7 +58,7 @@ export function Overview($: $, v: V) {
   const cur = s.flows[s.flows.length - 1]
   const vs = verifyState(s.agents)
   // Verify reached by a run that failed: the failing mark, not the tick
-  const failed = (x: { name: string; st: string }) => x.name === 'Verify' && x.st === 'done' && vs.fail > 0
+  const failed = (x: { name: string; st: string }) => x.name === 'Verify' && x.st === 'done' && (vs.fail > 0 || !!s.ui.testFailed)
   const err = s.lastError && cur && s.lastError.at >= cur.startedAt ? s.lastError : undefined
   const changed = s.repo.changed.length
   const needs = s.waiting ? 'Claude is waiting for your answer in the chat.' : s.pending ? `Commit "${s.pending.msg}" → ${s.pending.branch}?` : ''
@@ -247,7 +247,7 @@ export function Overview($: $, v: V) {
                     <Button key={`wk-${x.action}`} plain onPress={() => {
                       return submitPrompt($, TIP_ASKS[x.action!].prompt, () => void toast($, 'Could not ask Claude'))
                     }}>
-                      <Text color={t.accent} bold>{x.action === 'verify' && w < 40 ? 'Run the tests ›' : TIP_ASKS[x.action].label}</Text>
+                      <Text color={t.accent} bold>{x.action === 'verify' && w < 40 ? 'Ask to run tests ›' : TIP_ASKS[x.action].label}</Text>
                     </Button>
                     {/* An off switch, kept in this repository's history file */}
                     <Button key={`wk-hide-${x.action}`} plain onPress={() => hideTip($, x.action!)}>
