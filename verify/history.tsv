@@ -83,3 +83,5 @@ ts	id	event	commit	hash	note	result
 2026-12-08T20:12:23Z	test-signal	run	560a598	b3beb6c9472be46b	exit 0, 18.9 s	holds
 2026-12-08T20:12:42Z	history-keep	run	560a598	895d8399187f2eb8	exit 0, 17.4 s	holds
 2026-12-08T20:12:59Z	tested-after-verify	run	560a598	eaea486fcd8be256	exit 0, 17.2 s	holds
+2026-12-08T20:16:05Z	test-signal	mutate	90b2789	b3beb6c9472be46b	killed 8, survived 2, invalid 0. 10 planted of 1239 possible, seed 1. Report in verify/mutation/test-signal.txt	killed 8 of 10
+2026-12-08T20:18:24Z	tested-after-verify	mutate	90b2789	eaea486fcd8be256	killed 8, survived 0, invalid 0. 8 planted of 1095 possible, seed 1. Report in verify/mutation/tested-after-verify.txt	killed 8 of 8
