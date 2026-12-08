@@ -16,9 +16,9 @@ import { goal } from './flows/goal'
 import { drawings } from './chat/drawings'
 import { carriesOn, promptQueued, promptOpens, promptRefused, promptStepped, turnCarries, turnStarts, turnEndFailed } from './flows/flow-hooks'
 import { turnEdited, turnEnded, resetTurns } from './flows/turns'
-import { toOp, isEditTool } from './flows/tools'
+import { toOp, isEditTool, needsTest } from './flows/tools'
 import { OWN_ASK } from './flows/insight'
-import { inRepo } from './core/repos'
+import { repoPath } from './core/repos'
 import { editLanded } from './flows/flows'
 import { toolStarted, toolFailed, toolDone, testRunDone, testRunFailed, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
@@ -141,10 +141,10 @@ export const register: Register = (on, options) => {
       if (!r.deny && !r.isError) {
         await agentToolDone($, e.tool, input, op, now)
         // A subagent's test run is the same evidence as the main loop's
-        if (e.tool === 'Bash') await testRunDone($, input, r.result, now)
+        if (e.tool === 'Bash') await testRunDone($, input, now)
       } else {
         await sawRefusal($, e.tool, r)
-        if (e.tool === 'Bash' && !r.deny) await testRunFailed($, input, now)
+        if (e.tool === 'Bash' && !r.deny) await testRunFailed($, input)
       }
       return r
     }
@@ -155,18 +155,20 @@ export const register: Register = (on, options) => {
       await sawRefusal($, e.tool, r)
       await toolFailed($, e.tool, r.deny, r.result, now)
       // A test run that failed is a verdict: changes an earlier run could not judge count again
-      if (e.tool === 'Bash' && !r.deny) await testRunFailed($, input, now)
+      if (e.tool === 'Bash' && !r.deny) await testRunFailed($, input)
       return r
     }
     // Set before anything awaits, so a failure below does not lose it
     if (isEditTool(e.tool) || op?.op === 'Delete') turnEdited()
     // The edit landed: its lines count and the flow was edited now (a shell command that writes too)
     // Only an edit tool's, to a file in the repository: a shell command's writes and deletes (a scratch file, /tmp,
-    // coverage output) cannot be told apart from noise, so they never make a task a change
-    if (isEditTool(e.tool) && (await inRepo($, op?.path))) await set($, s => editLanded(s, op, now))
+    // coverage output) cannot be told apart from noise, so they never make a task a change; nor do docs or Cockpit's
+    // own notes, which no test covers (their lines still count)
+    const rel = isEditTool(e.tool) ? await repoPath($, op?.path) : null
+    if (rel !== null) await set($, s => editLanded(s, op, now, needsTest(rel)))
     await toolDone($, e.tool, op)
     // A test run judged passed covers the code as it is now, so every change made before it counts as tested
-    if (e.tool === 'Bash') await testRunDone($, input, r.result, now)
+    if (e.tool === 'Bash') await testRunDone($, input, now)
     return r
   }).catch(($, e, next) => next(e))
 

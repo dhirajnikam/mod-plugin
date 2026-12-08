@@ -9,10 +9,10 @@ import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
-import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, ranAll, testedRunning, unjudged } from './flows/flows'
+import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, testedRunning } from './flows/flows'
 import { saveHistory } from './core/history'
 import { onFlow } from './flows/flows-io'
-import { stepOf, activityOf, isEditTool, isTestRun, testExitCounts, outcomeOf, isNarrowRun } from './flows/tools'
+import { stepOf, activityOf, isEditTool, isTestRun, testExitCounts, isNarrowRun } from './flows/tools'
 
 // The flow-opening half of a prompt: a new flow, the repo read first; returns its id and the repo's changes as they
 // stood, to compare at the turn's end
@@ -63,36 +63,29 @@ export async function testsPassed($: $, at: number) {
   await saveHistory($)
 }
 
-// A shell call that went through: a test run is judged by its own exit when nothing after it can replace that, else by
-// what its output says; one that cannot be judged (in the background, or output that says neither) marks the earlier
-// changes unknown. A failure never gets here (the call reports an error) or is read as one, and changes nothing
-export async function testRunDone($: $, input: Record<string, unknown>, result: unknown, at: number) {
+// A shell call that went through: a test run passed when its exit is its own (nothing after it can replace that, not
+// in the background). Then it covers the changes before it: all of them, or only its own task's when it ran one file
+// or one test. Anything else (piped on, in the background) proves nothing and changes nothing; the tip says only what
+// Cockpit saw, so it stays true
+export async function testRunDone($: $, input: Record<string, unknown>, at: number) {
   const cmd = String(input.command ?? '')
   if (!isTestRun(cmd)) return
-  const bg = input.run_in_background === true || /(^|[^&])&\s*$/.test(cmd.trim())
-  const out = typeof result === 'string' ? result : JSON.stringify(result ?? '')
-  const verdict = bg ? 'unknown' : testExitCounts(cmd) ? 'pass' : outcomeOf(out)
-  if (verdict === 'fail') return testRunFailed($, input, at)
-  const narrow = verdict === 'pass' && isNarrowRun(cmd)
-  await sawAsk($, verdict === 'pass' ? (narrow ? 'narrow' : '') : 'unknown')
-  // A run of one file or one test covers the task it ran for, not the week
-  if (narrow) await set($, s => testedRunning(s, at))
-  else if (verdict === 'pass') await testsPassed($, at)
-  else await set($, s => ranAll(s, at))
+  const trusted = input.run_in_background !== true && testExitCounts(cmd)
+  const narrow = trusted && isNarrowRun(cmd)
+  await sawAsk($, !trusted ? 'unknown' : narrow ? 'narrow' : '')
+  if (!trusted) return
+  await set($, s => (narrow ? testedRunning(s, at) : testedAll(s, at)))
   await saveHistory($)
 }
 
 // What the tip's own ask saw, while it is pending: the last test run of its turn decides
 async function sawAsk($: $, what: Ph['ui']['testAsk']) {
-  await set($, s => (s.ui.testAsk === '' ? {} : { ui: { ...s.ui, testAsk: what === '' ? '' : what } }))
+  await set($, s => (s.ui.testAsk === '' ? {} : { ui: { ...s.ui, testAsk: what } }))
 }
 
-// A test run that failed: an earlier run that could not be judged no longer hides the changes before it
-export async function testRunFailed($: $, input: Record<string, unknown>, at: number) {
-  if (!isTestRun(String(input.command ?? ''))) return
-  await sawAsk($, 'failed')
-  await set($, s => unjudged(s, at))
-  await saveHistory($)
+// A test run that failed: the tip's ask, if pending, says so
+export async function testRunFailed($: $, input: Record<string, unknown>) {
+  if (isTestRun(String(input.command ?? ''))) await sawAsk($, 'failed')
 }
 
 export async function toolDone($: $, tool: string, op: FileOp | null) {

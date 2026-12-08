@@ -43,14 +43,25 @@ const roots = new Map<string, { top: string; repos: string[] }>()
 export function rediscover() {
   roots.clear()
 }
-// A path is in the repository (or the session folder, outside one): relative, or under its root. Reads only what is
-// already known (the root found for this folder, else the folder itself), so it never starts a git call
-export async function inRepo($: $, path: string | undefined) {
-  if (!path) return false
-  if (!path.startsWith('/') && !path.startsWith('~')) return true
-  const cwd = await $.session.cwd().catch(() => '')
+// A path's place in the repository (or the session folder, outside one), from its root; null when it is outside. Reads
+// only what is already known (the root found for this folder, else the folder itself), so it never starts a git call
+export async function repoPath($: $, path: string | undefined): Promise<string | null> {
+  if (!path || path.startsWith('~')) return null
+  // A Windows path (C:\\x or C:/x) is absolute; its slashes are read as /
+  if (/^[A-Za-z]:[\\/]/.test(path) || path.includes('\\')) path = path.replace(/\\/g, '/')
+  const cwd = (await $.session.cwd().catch(() => '')).replace(/\\/g, '/')
   const root = roots.get(cwd)?.top || cwd
-  return !!root && path.startsWith(root.endsWith('/') ? root : `${root}/`)
+  if (!root) return null
+  // Resolved against the session folder, `..` taken out, so ../outside and /repo/../x are outside
+  const parts: string[] = []
+  const abs = path.startsWith('/') || /^[A-Za-z]:\//.test(path)
+  for (const seg of (abs ? path : `${cwd}/${path}`).split('/')) {
+    if (seg === '..') parts.pop()
+    else if (seg && seg !== '.') parts.push(seg)
+  }
+  const full = /^[A-Za-z]:$/.test(parts[0] ?? '') ? parts.join('/') : `/${parts.join('/')}`
+  const top = root.endsWith('/') ? root : `${root}/`
+  return full.startsWith(top) ? full.slice(top.length) : null
 }
 
 export async function repoRoot($: $) {

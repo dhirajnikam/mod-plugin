@@ -85,7 +85,7 @@ export function Overview($: $, v: V) {
   const passed = passedOf(vs.cases)
   const nowLine = [
     s.isWorking ? s.activity : s.flows.length ? 'Idle' : 'Ready',
-    step && s.flows.length ? `step ${step.n} of ${step.of}` : '',
+    step && s.flows.at(-1)?.status === 'running' ? `step ${step.n} of ${step.of}` : '',
     running > 0 ? `${plural(running, 'agent')} running` : '',
     `$${s.cost.toFixed(2)} this session`,
   ].filter(Boolean).join(' · ')
@@ -249,7 +249,7 @@ export function Overview($: $, v: V) {
                     </Button>
                     {/* An off switch, kept in this repository's history file */}
                     <Button key={`wk-hide-${x.action}`} plain onPress={() => hideTip($, x.action!)}>
-                      <Text color={t.dim}>Hide this tip</Text>
+                      <Text color={t.dim}>Hide</Text>
                     </Button>
                   </Box>
                 </Box>

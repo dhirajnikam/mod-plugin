@@ -23,7 +23,7 @@ const cut = (s: string, n: number) => {
 }
 // A flow as read from the file: its fields of the right kinds, its task on one line with no control characters
 const clean = (f: Flow): Flow => {
-  const { editAt, testAt, ranAt, failAt, ...rest } = f
+  const { editAt, testAt, ...rest } = f
   return {
     ...rest,
     // Direction overrides (U+202A-202E, U+2066-2069) could make a task's text read backwards in the pane
@@ -34,8 +34,6 @@ const clean = (f: Flow): Flow => {
     ...(f.turns !== undefined ? { turns: num(f.turns, 999) } : {}),
     ...(typeof editAt === 'number' ? { editAt } : {}),
     ...(typeof testAt === 'number' ? { testAt } : {}),
-    ...(typeof ranAt === 'number' ? { ranAt } : {}),
-    ...(typeof failAt === 'number' ? { failAt } : {}),
   }
 }
 
@@ -45,7 +43,9 @@ export const weekOf = (flows: unknown[], now: number) => workOf(flows, now).filt
 // A task the developer did not write: a plugin's or a notification's (it opens with markup), or one of Cockpit's own
 // buttons (a skill, or a tip's ask)
 export const OWN_ASK = 'Cockpit asks: '
-const isSent = (task: string) => task.startsWith('<') || task.startsWith('Use the cockpit:') || task.startsWith(OWN_ASK)
+const isOwnAsk = (task: string) => task.startsWith('Use the cockpit:') || task.startsWith(OWN_ASK)
+// Sent markup is a lowercase tag (<task-notification>, <command-name>); a prompt you typed about <Button/> is yours
+const isSent = (task: string) => /^<[a-z][\w-]*[\s>]/.test(task) || isOwnAsk(task)
 // Every finished flow of the week, sent ones too: the work Claude did after an agent's notice is still lines and changes
 function workOf(flows: unknown[], now: number): Flow[] {
   const byId = new Map<string, Flow>()
@@ -62,8 +62,6 @@ function workOf(flows: unknown[], now: number): Flow[] {
 export const isChange = (f: Flow) => typeof f.editAt === 'number' && f.add + f.del > 0
 // A test run passed after its last edit
 export const isTested = (f: Flow) => typeof f.testAt === 'number' && typeof f.editAt === 'number' && f.testAt >= f.editAt
-// A test run after its last edit that could not be judged: neither tested nor untested
-const isUnknown = (f: Flow) => !isTested(f) && typeof f.ranAt === 'number' && typeof f.editAt === 'number' && f.ranAt >= f.editAt && !(typeof f.failAt === 'number' && f.failAt >= f.ranAt)
 
 export function insights(flows: unknown[], now: number): Week | null {
   const work = workOf(flows, now)
@@ -74,16 +72,18 @@ export function insights(flows: unknown[], now: number): Week | null {
     return f.status === 'aborted' && !!next && next.startedAt - (f.endedAt ?? f.startedAt) < 5 * 60_000
   }
   const week = asked.filter(f => !rephrased(f))
-  if (!week.length) return null
+  if (!work.length) return null
   const add = work.reduce((a, f) => a + f.add, 0)
   const del = work.reduce((a, f) => a + f.del, 0)
   const ms = week.reduce((a, f) => a + took(f), 0)
-  const summary = `${count(week.length, 'task')} with Claude · ${hm(ms)}${add + del ? ` · +${add} −${del}` : ''}`
+  // A week of only the work after agents' notices still has its numbers; it is just no task of yours
+  const summary = `${week.length ? `${count(week.length, 'task')} with Claude` : 'Claude after agent notices'} · ${hm(ms)}${add + del ? ` · +${add} −${del}` : ''}`
   const tips: Tip[] = []
-  // Changes with no test run after the edit: the last ten changes, worth saying at half or more of at least three
-  const changes = work.filter(f => isChange(f) && !isUnknown(f)).slice(-10)
+  // Changes with no passing test run that Cockpit saw after the edit: the last ten changes, worth saying at half or more of at least three
+  // Cockpit's own asks wrote notes no test covers: not changes either
+  const changes = work.filter(f => isChange(f) && !isOwnAsk(f.task)).slice(-10)
   const untested = changes.filter(f => !isTested(f)).length
-  if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `${untested} of the last ${changes.length} changes had no passing test run after the edit`, act: 'run the tests', action: 'verify' })
+  if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `Cockpit saw no passing test run after ${untested} of the last ${changes.length} changes`, act: 'run the tests', action: 'verify' })
   // Tasks stopped part way, of the last ten
   const last = week.slice(-10)
   const stopped = last.filter(f => f.status === 'aborted').length

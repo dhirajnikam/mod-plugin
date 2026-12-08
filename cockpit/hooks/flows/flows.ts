@@ -192,31 +192,21 @@ export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: n
   }
 }
 
-// An edit that went through at `at`, the main loop's or a subagent's: its lines count and the running flow was last
-// edited then. A refused or failed edit changed nothing, so it never gets here
-export function editLanded(s: Ph, op: { add?: number; del?: number } | null, at: number): Partial<Ph> {
-  return { flows: patchFlow(s.flows, 'running', f => ({ add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), editAt: at })) }
+// An edit that went through at `at`, the main loop's or a subagent's: its lines count, and when the file is one a
+// test could cover (`stamp`), the running flow was last edited then. A refused or failed edit never gets here
+export function editLanded(s: Ph, op: { add?: number; del?: number } | null, at: number, stamp = true): Partial<Ph> {
+  return { flows: patchFlow(s.flows, 'running', f => ({ add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(stamp ? { editAt: at } : {}) })) }
 }
 
 // A test run succeeded at `at`: every change edited before it, this session's and the history's, counts as tested
 export function testedAll(s: Ph, at: number): Partial<Ph> {
   return markAll(s, at, 'testAt')
 }
-// A test run whose result could not be judged (piped on, in the background, output that says neither): the changes
-// before it are neither tested nor untested, so the tip leaves them out instead of accusing them
-export function ranAll(s: Ph, at: number): Partial<Ph> {
-  return markAll(s, at, 'ranAt')
-}
 // A run of one file or test passed at `at`: only the running task, if edited before it, counts as tested
 export function testedRunning(s: Ph, at: number): Partial<Ph> {
   return { flows: patchFlow(s.flows, 'running', f => (typeof f.editAt === 'number' && f.editAt <= at ? { testAt: at } : {})) }
 }
-// A test run failed at `at`: the changes before it are marked so, and a run that could not be judged before it no
-// longer hides them (a mark, not a deletion, so a save that merges an older copy cannot bring the hiding back)
-export function unjudged(s: Ph, at: number): Partial<Ph> {
-  return markAll(s, at, 'failAt')
-}
-function markAll(s: Ph, at: number, key: 'testAt' | 'ranAt' | 'failAt'): Partial<Ph> {
+function markAll(s: Ph, at: number, key: 'testAt'): Partial<Ph> {
   const mark = (f: Flow) => (typeof f.editAt === 'number' && f.editAt <= at && (f[key] ?? 0) < at ? { ...f, [key]: at } : f)
   return { past: s.past.map(mark), flows: s.flows.map(mark) }
 }

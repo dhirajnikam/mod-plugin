@@ -208,13 +208,9 @@ export type Flow = {
   // Its last turn's duration as the engine measured it: the TurnDuration row that ends it carries the same figure
   ms?: number
   // When it last changed a file (an edit tool, or a shell command that writes), and when a test run last passed after it
-  // (a test command of the main loop or a subagent, judged by its own exit or its output): testAt after editAt is "tested"
+  // (a test command of the main loop or a subagent whose exit was its own): testAt at or after editAt is "tested"
   editAt?: number
   testAt?: number
-  // When a test run whose result could not be judged last ran after the edit: the change is then left out of the count
-  ranAt?: number
-  // When a test run last failed after the edit: an unjudged run before that no longer hides the change
-  failAt?: number
 }
 
 export type PlanItem = { id: string; text: string; st: 'pending' | 'in_progress' | 'completed' }

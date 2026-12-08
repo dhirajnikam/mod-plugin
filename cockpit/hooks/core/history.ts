@@ -22,15 +22,13 @@ export async function saveHistory($: $, o: { showTips?: boolean } = {}) {
   const agents = [...disk.agents, ...s.pastAgents, ...s.agents.filter(a => a.status !== 'running').map(summary)]
   const dedupe = <T extends { id: string }>(xs: T[]) => [...new Map(xs.map(x => [x.id, x])).values()]
   // A flow kept by two sessions keeps its latest test mark, whichever session saw that run
-  const latest = (key: 'testAt' | 'ranAt' | 'failAt') => {
+  const latest = (key: 'testAt') => {
     const m = new Map<string, number>()
     for (const f of flows) if (typeof f[key] === 'number' && f[key]! > (m.get(f.id) ?? 0)) m.set(f.id, f[key]!)
     return m
   }
   const tests = latest('testAt')
-  const runs = latest('ranAt')
-  const fails = latest('failAt')
-  const tested = (f: Flow) => ({ ...f, ...(tests.has(f.id) ? { testAt: tests.get(f.id)! } : {}), ...(runs.has(f.id) ? { ranAt: runs.get(f.id)! } : {}), ...(fails.has(f.id) ? { failAt: fails.get(f.id)! } : {}) })
+  const tested = (f: Flow) => (tests.has(f.id) ? { ...f, testAt: tests.get(f.id)! } : f)
   const commits = [...s.commits, ...disk.commits.filter(c => !s.commits.some(x => x.sha === c.sha))]
   const quiet = o.showTips ? s.quietTips : [...new Set([...(disk.quiet ?? []), ...s.quietTips])]
   await writeHistory($, dir, { flows: dedupe(flows).map(tested).slice(-200), agents: dedupe(agents).slice(-100), commits: commits.slice(0, 50), ...(quiet.length ? { quiet } : {}) })

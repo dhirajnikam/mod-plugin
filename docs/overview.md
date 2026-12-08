@@ -9,8 +9,9 @@ with an arrow only where it folds.
 
 ## From top to bottom
 
-A simpler Overview: since 0.8 it opens on **Now** (one sentence, then changed files, checks, agents and the pull request), then **Steps** (a plain checklist,
-the current one in bold), **Approach** (the last three decisions as sentences), **This week** and **Ask Claude** (see [below](#this-week-and-ask-claude)). Everything described below sits behind **More**, folded by default.
+A simpler Overview: since 0.8 it opens on **Now** (one sentence, then changed files, checks, agents and the pull request), then **This week**
+(see [below](#this-week-and-ask-claude)), the codebase guide, **Steps** (a plain checklist, the current one in bold, once a task has
+started), **Approach** (the last three decisions as sentences) and **Ask Claude**. Everything described below sits behind **More**, folded by default.
 
 - **Ticket**, under the first sentence, once you tick one in the [Tickets tab](tickets.md): the ticket being worked
   on (and how many more), linking to that tab.
@@ -46,21 +47,23 @@ what Claude is doing now, and shows only when it has a tip, since a count alone 
 the week in one line (`7 tasks with Claude · 1h 29m · +245 −69`) that wraps on a narrow pane, never cut; then at most
 two tips (one under 40 columns), each with the number behind it and what to do:
 
-- **untested changes**: half or more of at least three changes had no passing test run after their last edit (`3 of
-  the last 4 changes had no passing test run after the edit`). A change is a task whose edit tools changed files
-  in the repository, the main loop's or a subagent's; a refused or failed edit, a file outside the repository, or a
-  shell command's writes and deletes (scratch files, `/tmp`, build output) are none. A test run is decided by what runs, not by the word: a test runner (`pytest`,
-  `jest`, `rspec`…), a tool's test command (`npm test`, `pnpm -r test`, `go test`, `make check`, `nx run web:test`,
-  `python manage.py test`…), a runner by its path (`node node_modules/.bin/jest`) or a test script (`./test.sh`);
-  `mkdir tests`, `npm install -D jest`, `jest --watch` or `tox -l` are not. A run that passed, by its own exit or, when
-  it was piped on (`npm test | tail`), by the counts in its output, covers every change made before it: the tip clears,
-  this session and the next. One that failed changes nothing. One Cockpit cannot judge (sent to the background, or
-  output with no counts) leaves those changes out of the count rather than call them untested, until a run fails;
-  records from before 0.18, which carry no edit or test times, are left out too. A run of one file or one test
-  (`pytest tests/test_a.py::test_one`, `-k`, `-t`) covers only its own task. **Ask Claude to run the tests ›** starts one turn in which Claude
+- **untested changes**: Cockpit saw no passing test run after half or more of at least three changes (`Cockpit saw no
+  passing test run after 3 of the last 4 changes`). The line says only what Cockpit saw, so it stays true when it
+  cannot tell. A change is a task whose edit tools changed a file a test could cover, in the repository, the main
+  loop's or a subagent's. Docs, pictures and licences (`README.md`, `CHANGELOG.md`, `docs/guide.md`), top-level dot
+  folders (`.cockpit`, `.github`), `node_modules`, `dist` and `coverage`, files outside the repository, refused or
+  failed edits, and anything a shell command wrote are none. A test run is decided by what runs, not by the word: a test
+  runner (`pytest`, `jest`, `rspec`…), a tool's test command (`npm test`, `pnpm -r test`, `go test`, `make check`,
+  `nx run web:test`, `./manage.py test`, `deno task test`…), a runner by its path (`node node_modules/.bin/jest`) or
+  a test script (`./test.sh`); `mkdir tests`, `npm install -D jest`, `jest --watch`, `tox -e lint` or
+  `mvn test -DskipTests` are not. A run passed when its exit is its own: not piped on (`npm test | tail`), not after
+  `||`, not followed by `|| true` or `; echo`, not in the background. Such a run covers every change made before it,
+  this session and the next; a run of part of the suite (a test file, `path::name`, `-k`, `-t`, `--onlyChanged`)
+  covers only its own task. Any other run changes nothing, and the line stays as it was. Records from before 0.18
+  carry no edit or test times and are left out. **Ask Claude to run the tests ›** starts one turn in which Claude
   runs the project's own suite on its own and changes nothing; if that turn ends with the tip still there, the pane
-  says why (the tests failed, the run covered one test, its result could not be read, or no test run was seen), until
-  your next prompt. **Hide this tip** turns it off for this repository (kept as `quiet` in
+  says why (the tests failed, the run covered part of the suite, its exit was not its own, or no test run was seen),
+  until your next prompt. **Hide** turns the tip off for this repository (kept as `quiet` in
   `.cockpit/history.json`); `/cockpit tips on` brings it back. While the current task's tests have passed, the tip
   waits, so it never argues with Checks;
 - **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**; a stop
@@ -68,8 +71,9 @@ two tips (one under 40 columns), each with the number behind it and what to do:
 - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, with
   `/cockpit flow plan` to use before the next big ask.
 
-Work Claude did after an agent's notice, and Cockpit's own asks (a skill button, a tip's button), are no tasks of
-yours, so they are not counted or named, but their lines and changes are. A task's time is its turns' working time,
+Work Claude did after an agent's notice (a task that opens with a lowercase tag such as `<task-notification>`) and
+Cockpit's own asks (a skill button, a tip's button) are no tasks of yours, so they are not counted or named. The
+notice's work still counts its lines and changes; the notes Cockpit's own asks write are no changes. A task's time is its turns' working time,
 not the break between them.
 
 ![The Overview between tasks: This week with the untested tip and its button, and the stopped tip with its button](images/week.png)

@@ -12,8 +12,8 @@ const lines = (s: string) => s.replace(/\r/g, '').split('\n')
 // or a version is not a run
 const RUNNER = /^(jest|vitest|pytest|py\.test|nextest|rspec|phpunit|pest|mocha|ava|karma|ctest|tox|nox|behave|cucumber(-js)?|testem|tap|unittest)$/
 const SUB: Record<string, RegExp> = {
-  go: /^test$/, cargo: /^(test|nextest)$/, dotnet: /^test$/, swift: /^test$/, mix: /^test$/, deno: /^test$/, flutter: /^test$/, dart: /^test$/,
-  bun: /^test$/, rake: /^(test|spec)\w*$/, rails: /^test$/, just: /^test\w*$/, bazel: /^test$/, bazelisk: /^test$/, task: /^test\w*$/,
+  go: /^test$/, cargo: /^(test|t|nextest)$/, dotnet: /^test$/, swift: /^test$/, mix: /^test$/, deno: /^test$/, flutter: /^test$/, dart: /^test$/,
+  bun: /^test$/, rake: /^(test|spec)[\w:]*$/, rails: /^test(:\w+)?$/, poe: /^test[\w:-]*$/, sail: /^test$/, just: /^test\w*$/, bazel: /^test$/, bazelisk: /^test$/, task: /^test\w*$/,
   composer: /^test$/, cypress: /^run$/, playwright: /^test$/, ng: /^test$/, hatch: /^test$/, stack: /^test$/, cabal: /^test$/,
   lein: /^test$/, gleam: /^test$/, meson: /^test$/, ninja: /^test$/,
 }
@@ -25,8 +25,8 @@ const WRAP = /^(sudo|time|nice|env|npx|pnpx|bunx|exec|xvfb-run|nohup|stdbuf|caff
 const INTERP = /^(bash|sh|zsh|python[\d.]*|node|ruby|perl|php)$/
 const CONTAINER = /^(docker|podman|docker-compose)$/
 // A flag anywhere, or a sub-command right after the program, that means no tests run
-const NOT_A_RUN = /^--?(version|help|h|list|list-tests|collect-only|co|listTests|dry-run|no-run|fixtures|clearCache|showConfig|watch|watchAll|ui|init)$/
-const NOT_A_RUN_SUB = /^(install|i|ci|add|remove|view|info|init|list|ls)$/
+const NOT_A_RUN = /^--?(version|help|h|list|list-tests|collect-only|co|listTests|dry-run|no-run|fixtures|clearCache|showConfig|watch|watchAll|ui|init)$|^-D(skipTests|maven\.test\.skip)/
+const NOT_A_RUN_SUB = /^(install|i|ci|add|remove|view|info|init|list|ls|watch|bench|dev|typecheck)$/
 const TEST_SCRIPT = /^(run[_-]?)?tests?(\.(sh|bash|py|js|mjs|ts|rb|pl|ps1))?$|^run[_-](all[_-])?tests?([_-]\w+)?\.\w+$|^test_[\w-]+\.py$|_test\.(py|go|rb|js|ts)$|\.(test|spec)\.\w+$/
 const leaf = (w: string) => w.replace(/^.*\//, '')
 const bare = (w: string) => leaf(w).replace(/\.(c?js|mjs|cjs|phar)$/, '')
@@ -39,7 +39,7 @@ function runsTests(part: string): boolean {
     if (w[0] && /^\w+=/.test(w[0])) drop(1)
     else if (w[0] === '--') drop(1)
     else if (w[0] === 'timeout' || w[0] === 'gtimeout') { drop(1); while (w[0]?.startsWith('-')) drop(1); drop(1) }
-    else if (w[0] && WRAP.test(w[0])) { drop(1); while (w[0]?.startsWith('-')) drop(w[0] === '-e' || w[0] === '-c' ? 2 : 1) }
+    else if (w[0] && WRAP.test(w[0])) { drop(1); while (w[0]?.startsWith('-')) drop(w[0] === '-e' || w[0] === '-c' || w[0] === '-u' ? 2 : 1) }
     else if (w[0] === 'bundle' && w[1] === 'exec') drop(2)
     else if (/^(uv|poetry|pipenv|hatch|pdm|rye)$/.test(w[0] ?? '') && w[1] === 'run') { drop(2); while (w[0]?.startsWith('-')) drop(1) }
     else if (w[0] === 'coverage' && w[1] === 'run') { drop(2); if ((w[0] as string | undefined) === '-m') drop(1) }
@@ -50,16 +50,29 @@ function runsTests(part: string): boolean {
   const prog = leaf(w[0] ?? '')
   let args = w.slice(1)
   if (!prog || args.some(a => NOT_A_RUN.test(a)) || NOT_A_RUN_SUB.test(args[0] ?? '')) return false
-  if (/^(tox|nox)$/.test(prog) && args.includes('-l')) return false
+  if (/^(tox|nox)$/.test(prog)) {
+    // An environment or session that is not a test one (tox -e lint, nox -s docs) runs no tests
+    if (args.includes('-l')) return false
+    const env = args[args.findIndex(a => a === '-e' || a === '-s') + 1]
+    if (args.some(a => a === '-e' || a === '-s') && !/test|unit|integration|py\d/.test(env ?? '')) return false
+  }
   if (RUNNER.test(bare(prog))) return true
   if (SUB[prog]?.test(args[0] ?? '')) return true
   if (prog === 'claude' && args[0] === 'plugin' && args[1] === 'test') return true
   // A container's run or exec: the command it runs is after the image or service name, wherever the flags end
+  if (prog === 'kubectl' && args.includes('--')) return runsTests(args.slice(args.indexOf('--') + 1).join(' '))
+  if (prog === 'manage.py' || prog === 'artisan') return args[0] === 'test'
+  if (prog === 'deno' && args[0] === 'task') return /^test/.test(args[1] ?? '')
+  if (prog === 'composer' && /^(run|run-script)$/.test(args[0] ?? '')) return /^test/.test(args[1] ?? '')
+  if ((prog === 'tsx' || prog === 'node') && args.includes('--test')) return true
+  if (prog === 'rake' && args.length === 0) return true
+  if (prog === 'ninja') return args.includes('test')
+  if (/^(test|tests)$/.test(prog) && /\b(uv|poetry|hatch|pdm|rye|pipenv)\s+run\b/.test(part)) return true
   if (CONTAINER.test(prog)) {
     const at = args.findIndex(a => a === 'run' || a === 'exec')
     return at >= 0 && args.some((a, k) => k > at + 1 && !a.startsWith('-') && runsTests(args.slice(k).join(' ')))
   }
-  if (INTERP.test(prog) && args[0] === '-c') return isTestRun(args[1] ?? '')
+  if (INTERP.test(prog) && /^-\w*c$/.test(args[0] ?? '')) return isTestRun(args[1] ?? '')
   if (prog === 'node' && args.includes('--test')) return true
   if (PM.test(prog)) {
     while (args.length) {
@@ -70,14 +83,17 @@ function runsTests(part: string): boolean {
     }
     const sub = args[0] ?? ''
     if (/^(test|t|tst)$/.test(sub)) return true
+    // pnpm turbo test, yarn nx test web: the monorepo tool's own command
+    if (MONO.test(sub)) return runsTests(args.join(' '))
     let rest = sub === 'run' || sub === 'run-script' ? args.slice(1) : prog === 'npm' || prog === 'bun' ? [] : RUNNER.test(sub) ? ['test'] : args
     while (rest.length && rest[0]!.startsWith('-')) rest = PM_FLAG_ARG.test(rest[0]!) ? rest.slice(2) : rest.slice(1)
     const script = rest[0]
-    return !!script && /^(tests?|e2e|spec)([:._-][\w-]+)*$/.test(script) && !/(^|[:._-])(watch|dev|ui)($|[:._-])/.test(script)
+    if (script && RUNNER.test(script)) return true
+    return !!script && /^(tests?|e2e|spec)([:._-][\w-]+)*$/.test(script) && !/(^|[:._-])(watch|dev|ui|setup|build|clean|lint|types?)($|[:._-])/.test(script)
   }
   if (prog === 'make') return args.some(a => /^(tests?|check|tests?[-_][\w-]+)$/.test(a))
   if (MONO.test(prog)) return args.some(a => /^(test|[\w@/.-]+:test)$/.test(a))
-  if (BUILD.test(prog)) return args.some(a => /^(test\w*|verify|check|connectedCheck|:[\w:-]*:test\w*)$/.test(a))
+  if (BUILD.test(prog)) return args.some(a => /^(test(?!Classes)\w*|verify|check|connectedCheck|:[\w:-]*:test(?!Classes)\w*)$|^testOnly\b/.test(a))
   if (INTERP.test(prog)) {
     const file = args.find(a => !a.startsWith('-')) ?? ''
     if (/^(manage\.py|artisan)$/.test(leaf(file))) return args[args.indexOf(file) + 1] === 'test'
@@ -111,33 +127,59 @@ export const isTestRun = (cmd: string): boolean => chain(cmd).some(p => runsTest
 // A test command whose exit says whether its tests passed: every test run in it is followed only by `&&` (or ends it).
 // Piped to `tail`, followed by `|| true` or `; echo done`, or sent to the background with `&`, the exit is another
 // command's, so it proves nothing
-export const testExitCounts = (cmd: string) => {
+export const testExitCounts = (cmd: string): boolean => {
   const ps = chain(cmd)
   const pipefail = /set\s+-\w*o\s+pipefail/.test(cmd)
   const first = ps.findIndex(p => runsTests(p.cmd))
-  return first >= 0 && ps.slice(first).every(p => p.then === '' || p.then === '&&' || (p.then === '|' && pipefail))
+  if (first < 0) return false
+  // After `||` the run may never have happened (`true || npm test` exits 0 with no test run)
+  if (first > 0 && ps[first - 1]!.then === '||') return false
+  if (!ps.slice(first).every(p => p.then === '' || p.then === '&&' || (p.then === '|' && pipefail))) return false
+  // sh -c "...": the inner command's exit is the shell's
+  const w = words(ps[first]!.cmd.trim())
+  const c = w.findIndex(x => /^-\w*c$/.test(x))
+  return !(INTERP.test(leaf(w[0] ?? '')) && c === 1) || testExitCounts(w[2] ?? '')
 }
-// What a test command's output says when its exit cannot: a count of failures, a pass count, or nothing to go by
-export function outcomeOf(out: string): 'pass' | 'fail' | 'unknown' {
-  // Only summary lines: those that start with a count or a runner's summary word, or are a bare verdict. A test's own
-  // name ("✓ shows 3 errors") is never read
-  const summary = /^\s*(\d|Tests?:|Test Suites:|test result:|Ran \d|=+|#|-+ ?\d|\[INFO\]|\[ERROR\]|BUILD|OK\b|FAIL|FAILED|not ok|ok \d|Failed:|Failures:|TEST FAILED|exit)/
-  const text = out.split('\n').filter(l => summary.test(l) && l.length < 200).join('\n')
-  if (/^\s*not ok\b|^# fail\s+[1-9]|\b[1-9]\d* (failed|failing|failures?|errors?|fail)\b|\b(Failures|Errors|Failed): [1-9]|Tests?:.*\b[1-9]\d* failed|\btests? failed\b|\bexit(ed)?( code| status)?:? [1-9]/im.test(text) || /\bFAIL(ED)?\b|BUILD FAILURE|TEST FAILED/.test(text)) return 'fail'
-  if (/\b[1-9]\d* (passed|passing|pass|tests? passed)\b|^OK\b|BUILD SUCCESS|\bexit(ed)?( code| status)?:? 0\b|test result: ok/m.test(text)) return 'pass'
-  return 'unknown'
-}
-// A run that names a file or a test covers only what it ran: it says nothing of the week's other changes. Read from the
-// test command's own words, before any redirect: a path or a test file, `path::name`, -k, --filter, --grep, -t (jest
-// and vitest only), or a name after `cargo test`
+// A run that names part of the suite covers only what it ran: a test file or name (`path::name`, a bare word after the
+// runner, a name after `cargo test`), or a filter flag. Read from the runner's own words; a flag's value (`--config
+// vitest.config.ts`), a folder, `./...` or a glob is not a part
+const VALUE_FLAG = /^(--config|-c|--require|-r|--cov|--cov-report|--deselect|--rootdir|--manifest-path|--reporter|--reporters|--coverageReporters|--project|--workspace|--timeout|-timeout|-n|--maxWorkers|-j|--jobs|--prefix|--dir|-C|--env|-e|-p|-m|--tb|--durations|--format|-f|--junitxml|--maxfail|--seed|--shard|--retries|-count|-parallel|-W|--log-level|--out|-o)$/
+const FILTER_FLAG = /^(--onlyChanged|--changedSince|--changed|--lf|--last-failed|--onlyFailures|--only-failures|--findRelatedTests|--testPathPattern|--grep|-g|--testNamePattern|--test-name-pattern|--spec|--package|--tests|--only|--match|--filter|-k)(=.*)?$|^-Dtest=|^-k\S/
 export function isNarrowRun(cmd: string) {
   const part = chain(cmd).find(p => runsTests(p.cmd))?.cmd ?? ''
   const ws = words(part.replace(/\d?>>?\s*\S+/g, ''))
-  const at = ws.findIndex(x => RUNNER.test(bare(x)) || /^(test|t)$/.test(x))
+  const at = ws.findIndex(x => RUNNER.test(bare(x)) || /^(test|t|nextest)$/.test(x) || /^(testOnly|test:\w+)$/.test(x))
+  if (ws.some(x => /^testOnly\b/.test(x))) return true
   const args = at >= 0 ? ws.slice(at + 1) : []
-  const jesty = /jest|vitest|npm|pnpm|yarn|bun/.test(part)
-  if (args.some((a, k) => a.includes('::') || /^(-k|--filter|--grep|-g|--testNamePattern|--test-name-pattern|--spec)$/.test(a) || (a === '-t' && jesty) || (a === '-run' && ws.includes('go')) || (k === 0 && ws[at - 1] === 'cargo' && !a.startsWith('-')))) return true
-  return args.some(a => !a.startsWith('-') && !/^\.{1,2}\/?(\.\.\.)?$|^\.\/\.\.\.$/.test(a) && (/\.(py|js|ts|tsx|jsx|mjs|rb|go|php)$/.test(a) || /^[\w.-]+\/[\w./-]*[\w-]$/.test(a)) && !/\/\.\.\.$/.test(a))
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k]!
+    if (a === '--' || a === 'run') continue
+    if (a.includes('::') || FILTER_FLAG.test(a) || (a === '-t' && /jest|vitest|npm|pnpm|yarn|bun/.test(part)) || (a === '-run' && /\bgo\b/.test(part)) || (a === '-o' && /jest/.test(part)) || (a === '-p' && /cargo/.test(part))) return true
+    if (a === '-t') { k++; continue }
+    if (VALUE_FLAG.test(a)) { k++; continue }
+    if (a.startsWith('-')) continue
+    // A glob, a folder named as the whole suite, ., ./... or a folder ending in /
+    if (/[*?]/.test(a) || /\/$|^\.{1,2}$|\.\.\.$/.test(a) || /^(\.\/)?(tests?|specs?|__tests__|src|lib|app|packages)$/.test(a)) continue
+    return true
+  }
+  return false
+}
+
+// A file a test could cover, by its path from the repository root: not a doc, a picture or a licence, not under a
+// top-level dot folder (.cockpit, .github, .vscode; an agent's worktree under .claude/worktrees is code), and not
+// vendored or build output (node_modules anywhere, dist and coverage at the top). Told by its name: docs/site.ts is
+// code, and so are requirements.txt and CMakeLists.txt
+export function needsTest(rel: string) {
+  const p = rel.replace(/\\/g, '/').replace(/^\.\//, '')
+  const segs = p.split('/')
+  const name = segs.at(-1) ?? ''
+  if (/^\.claude\/worktrees\/[^/]+\/./.test(p)) return needsTest(segs.slice(3).join('/'))
+  if (segs.length > 1 && segs[0]!.startsWith('.')) return false
+  if (segs.length === 1 && name.startsWith('.')) return false
+  if (segs.includes('node_modules') || /^(dist|coverage|__pycache__)$/.test(segs[0] ?? '')) return false
+  if (/^(requirements.*|constraints.*|CMakeLists)\.txt$/i.test(name)) return true
+  if (/\.(md|mdx|markdown|txt|rst|adoc|png|jpe?g|gif|svg|ico|webp|pdf)$/i.test(name)) return false
+  return !/^(CHANGELOG|CHANGES|HISTORY|LICENSE|LICENCE|NOTICE|AUTHORS|CODEOWNERS|CONTRIBUTING|README)(\.(md|txt|rst))?$/i.test(name)
 }
 // The tools that write or edit a file: the one list every reader of "did this change a file" goes by
 export const EDIT_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit']

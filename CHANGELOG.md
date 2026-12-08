@@ -7,10 +7,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - **This week** on the Overview: at most two tips from your last 7 days of work with Claude, right under what Claude
-  is doing now, each with its number and what to do: changes with no passing test run after the edit (**Ask Claude to
-  run the tests ›**; a test run that passes clears it), tasks stopped part way (**Ask Claude what they left ›**), tasks
+  is doing now, each with its number and what to do: changes after which Cockpit saw no passing test run (**Ask
+  Claude to run the tests ›**; a test run that passes clears it; docs and notes are no changes), tasks stopped part way (**Ask Claude what they left ›**), tasks
   that needed many turns. Shown only when there is a tip, with the week's tasks, time and lines under its heading.
-  **Hide this tip** turns a tip off for the repository.
+  **Hide** turns a tip off for the repository; `/cockpit tips on` brings it back.
   It counts work recorded from 0.18 on, so expect nothing for the first few tasks after updating.
 - **Skills**: six skills ship with the plugin, `cockpit:status`, `cockpit:insight`, `cockpit:standup`,
   `cockpit:ship-check`, `cockpit:handoff` and `cockpit:wrapup`. Each reads Cockpit's history and git and answers in a
@@ -24,8 +24,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A shell command counts as running tests only by what it runs: a test runner, a tool's test command (`rspec`,
   `make check`, `mvn verify`, `python manage.py test` and the like) or a test script, in any part of a chain. Naming
   "test" no longer does: `grep test`, `mkdir tests`, `npm install -D jest`, `export NODE_ENV=test`, and `npm ci` is an
-  install. Steps, the spinner and the Overview all go by it. A run's pass is read from its own exit, or from the
-  counts in its output when it was piped on; a run in the background proves nothing.
+  install. Steps, the spinner and the Overview all go by it. A run passed only when its exit is its own: piped on,
+  after `||` or in the background, it proves nothing.
 
 ### Fixed
 - `.cockpit/history.json` is no longer written over by a session that never read it (its start hook skipped by
