@@ -47,22 +47,26 @@ the week in one line (`7 tasks with Claude · 1h 29m · +245 −69`) that wraps 
 two tips (one under 40 columns), each with the number behind it and what to do:
 
 - **untested changes**: half or more of at least three changes had no passing test run after their last edit (`3 of
-  the last 4 changes had no test run after the edit`). A change is a task that edited files in the repository (an edit
-  time and lines counted; a command that wrote only to `/tmp` is none). A test run is decided by what runs, not by the
-  word: a test runner (`pytest`, `jest`, `rspec`…), a tool's test command (`npm test`, `go test`, `make check`,
-  `mvn verify`, `python manage.py test`…) or a test script (`./test.sh`, `python tests/x.py`); `mkdir tests`,
-  `npm install -D jest` or `export NODE_ENV=test` are not. **Ask Claude to run the tests ›** starts one turn in which
-  Claude runs the project's own suite and changes nothing. A test command that succeeds, in the main loop or a
-  subagent, covers the code as it is now, so every change made before it counts as tested and the tip clears, this
-  session and the next. One that fails changes nothing, and so does one whose exit is another command's
-  (`npm test | tail`, `npm test || true`). Records from before 0.18 carry no edit or test times and are left out of
-  this count. While the current task's tests have passed, the tip waits, so it never argues with Checks;
-- **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**;
+  the last 4 changes had no passing test run after the edit`). A change is a task whose edits landed in the
+  repository, the main loop's or a subagent's (an edit time and lines counted); a refused or failed edit, or a command
+  that wrote only to `/tmp`, is none. A test run is decided by what runs, not by the word: a test runner (`pytest`,
+  `jest`, `rspec`…), a tool's test command (`npm test`, `pnpm -r test`, `go test`, `make check`, `nx run web:test`,
+  `python manage.py test`…), a runner by its path (`node node_modules/.bin/jest`) or a test script (`./test.sh`);
+  `mkdir tests`, `npm install -D jest`, `jest --watch` or `tox -l` are not. A run that passed, by its own exit or, when
+  it was piped on (`npm test | tail`), by the counts in its output, covers every change made before it: the tip clears,
+  this session and the next. One that failed changes nothing. One Cockpit cannot judge (sent to the background, or
+  output with no counts) leaves those changes out of the count rather than call them untested; so do records from
+  before 0.18, which carry no edit or test times. **Ask Claude to run the tests ›** starts one turn in which Claude
+  runs the project's own suite on its own and changes nothing. While the current task's tests have passed, the tip
+  waits, so it never argues with Checks;
+- **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**; a stop
+  followed within 5 minutes by your next task was a rephrase and does not count;
 - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, with
   `/cockpit flow plan` to use before the next big ask.
 
-Work Claude did after an agent's notice is no task of yours, so it is not counted or named, but its lines and changes
-are.
+Work Claude did after an agent's notice, and Cockpit's own asks (a skill button, a tip's button), are no tasks of
+yours, so they are not counted or named, but their lines and changes are. A task's time is its turns' working time,
+not the break between them.
 
 ![The Overview between tasks: This week with the untested tip and its button, and the stopped tip with its button](images/week.png)
 

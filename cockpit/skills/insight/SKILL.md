@@ -19,9 +19,9 @@ No history file means Cockpit has not seen a finished task here yet: say that in
 
 Count exactly as Cockpit's Overview does, so the numbers here match the ones in its This week section:
 
-- **The week**: flows with `status` `done` or `aborted`, `startedAt` in the 7 days before now and not in the future, each `id` once, leaving out tasks whose text starts with `<`. Time per flow is `ms`, else `endedAt - startedAt`, never more than a week.
-- **Untested changes**: of the last ten flows that changed code (an `editAt` and `add + del` above 0; a record with no `editAt` is from before 0.18 and is left out), how many had no passing test run after their last edit (no `testAt` after `editAt`). Worth saying at half or more of at least three: "N of the last M changes had no test run after the edit".
-- **Stopped tasks**: `aborted` flows among the last ten of the week. Worth saying at two or more.
+- **The week**: flows with `status` `done` or `aborted`, `startedAt` in the 7 days before now and not in the future, each `id` once. Tasks you did not write (text starting with `<`, `Use the cockpit:` or `Cockpit asks:`) are not counted as tasks or named, but their lines and changes count. Time per flow is `ms` (the working time of all its turns), else `endedAt - startedAt`, never more than a week.
+- **Untested changes**: of the last ten flows that changed code (an `editAt` and `add + del` above 0; a record with no `editAt` is from before 0.18 and is left out), how many had no passing test run after their last edit (no `testAt` after `editAt`). A flow with a `ranAt` after `editAt` and no such `testAt` had a test run whose result could not be judged: leave it out. Worth saying at half or more of at least three: "N of the last M changes had no passing test run after the edit".
+- **Stopped tasks**: `aborted` flows among the last ten of the week, except one whose next task started within 5 minutes of its end (that was a rephrase). Worth saying at two or more.
 - **Many-turn tasks**: flows with `turns` of 3 or more. Worth saying at two or more; name the one with the most.
 
 Then, from git and the agents, which the Overview does not show:

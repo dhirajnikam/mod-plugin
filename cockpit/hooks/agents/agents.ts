@@ -14,7 +14,7 @@ import { pickRun, pickLabel } from './pick'
 import { agentSpec, startOf, registerIsolated, worktreeToRun, keepWorktree, measureWorktree } from './worktrees-io'
 import { startBegun, isOwnStart, handoffSent, takeHandoff, nextHandoff, plainType, pipelineStarting, planTaken, spawned, testedAgent } from './registry'
 import { EDIT_TOOLS } from '../flows/tools'
-import { reachStep } from '../flows/flows'
+import { reachStep, editLanded } from '../flows/flows'
 import { onFlow } from '../flows/flows-io'
 
 // The agents the Agents tab keeps
@@ -328,10 +328,11 @@ export function agentToolCall($: $, agentId: string, tool: string, input: Record
 
 // A subagent's tool call that went through: the codebase memory follows an edit, an agent's too, and the running flow
 // counts its lines
-export async function agentToolDone($: $, tool: string, input: Record<string, unknown>, op: FileOp | null) {
+export async function agentToolDone($: $, tool: string, input: Record<string, unknown>, op: FileOp | null, at: number) {
   if (!EDIT_TOOLS.includes(tool)) return
   await updateMemory($, String(input.file_path ?? input.notebook_path ?? ''))
-  if (op) await onFlow($, 'running', f => ({ add: f.add + op.add, del: f.del + op.del }))
+  // The running flow was edited now, so a test run before this edit does not cover it
+  if (op) await set($, s => editLanded(s, op, at))
 }
 
 // Tests an agent's run: the Verify pipeline (the Prover proves it works, then the Breaker tries to break it), briefed

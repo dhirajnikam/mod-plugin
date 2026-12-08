@@ -25,7 +25,7 @@ import { openTab } from './tabs'
 import { ticketLabel } from '../tickets/tickets'
 import type { Neuron } from '../ui/svg'
 import { modeOf, MODES } from '../core/modes'
-import { insights, visibleTips, asksNow } from '../flows/insight'
+import { insights, visibleTips, asksNow, OWN_ASK } from '../flows/insight'
 
 // Cockpit's skills, one press each: the prompt names the skill, so Claude loads it whatever the host does with a slash
 export const ASKS: { id: string; label: string; ask: string }[] = [
@@ -39,7 +39,7 @@ export const ASKS: { id: string; label: string; ask: string }[] = [
 // What a tip's button asks Claude to do: run the project's own tests (a passing run marks the earlier changes tested),
 // or say what the stopped tasks left
 export const TIP_ASKS = {
-  verify: { label: 'Ask Claude to run the tests ›', prompt: "Run this project's own test suite once, as its README or scripts name it, and tell me in one line whether it passed. Change no files." },
+  verify: { label: 'Ask Claude to run the tests ›', prompt: `${OWN_ASK}run this project's own test suite once, as its README or scripts name it, on its own: not piped, not in the background. Tell me in one line whether it passed. Change no files.` },
   status: { label: 'Ask Claude what they left ›', prompt: 'Use the cockpit:status skill: what did my stopped tasks leave unfinished?' },
 } as const
 export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`

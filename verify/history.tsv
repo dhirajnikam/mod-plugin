@@ -64,3 +64,9 @@ ts	id	event	commit	hash	note	result
 2026-12-08T18:53:23Z	test-signal	sync	995b6bf	925b37cb46b9733e	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
 2026-12-08T18:53:23Z	history-keep	sync	995b6bf	3000081fc19e2ace	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
 2026-12-08T18:53:24Z	tested-after-verify	sync	995b6bf	7395aa682b34effc	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T19:17:10Z	insight-post	run	50205b7	f51f23e3c7750a5a	exit 0, 16.8 s	holds
+2026-12-08T19:17:26Z	insight-counts	run	50205b7	f51f23e3c7750a5a	exit 0, 16.7 s	holds
+2026-12-08T19:17:43Z	insight-input	run	50205b7	f51f23e3c7750a5a	exit 0, 16.6 s	holds
+2026-12-08T19:18:00Z	test-signal	run	50205b7	f72079dcf531d0e9	exit 0, 16.6 s	holds
+2026-12-08T19:18:16Z	history-keep	run	50205b7	99ccf2cc06385b7c	exit 0, 16.7 s	holds
+2026-12-08T19:18:33Z	tested-after-verify	run	50205b7	4ce5c22d2c31cbe2	exit 0, 16.8 s	holds

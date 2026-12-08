@@ -13,12 +13,8 @@ export type Week = { summary: string; tips: Tip[] }
 
 // The history is a file anyone can edit: a number that is not one counts as 0, never as text, NaN or 1e308
 const num = (x: unknown, max: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(max, Math.max(0, Math.trunc(x))) : 0)
-// A task's time: its last turn's ms, or from start to end when it took more turns (ms holds only the last)
-const took = (f: Flow) => {
-  const span = typeof f.endedAt === 'number' ? num(f.endedAt - f.startedAt, WEEK) : 0
-  const ms = typeof f.ms === 'number' && Number.isFinite(f.ms) ? num(f.ms, WEEK) : span
-  return (f.turns ?? 1) > 1 ? Math.max(ms, span) : ms
-}
+// A task's time: its turns' working time (ms, summed across turns), else start to end
+const took = (f: Flow) => (typeof f.ms === 'number' && Number.isFinite(f.ms) ? num(f.ms, WEEK) : typeof f.endedAt === 'number' ? num(f.endedAt - f.startedAt, WEEK) : 0)
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 // Cut by characters, not UTF-16 units, so an emoji is never split in half
 const cut = (s: string, n: number) => {
@@ -27,7 +23,7 @@ const cut = (s: string, n: number) => {
 }
 // A flow as read from the file: its fields of the right kinds, its task on one line with no control characters
 const clean = (f: Flow): Flow => {
-  const { editAt, testAt, ...rest } = f
+  const { editAt, testAt, ranAt, ...rest } = f
   return {
     ...rest,
     // Direction overrides (U+202A-202E, U+2066-2069) could make a task's text read backwards in the pane
@@ -38,12 +34,17 @@ const clean = (f: Flow): Flow => {
     ...(f.turns !== undefined ? { turns: num(f.turns, 999) } : {}),
     ...(typeof editAt === 'number' ? { editAt } : {}),
     ...(typeof testAt === 'number' ? { testAt } : {}),
+    ...(typeof ranAt === 'number' ? { ranAt } : {}),
   }
 }
 
 // The developer's finished flows (done or stopped) that started in the 7 days before now, each once, oldest first. A
 // task a plugin or a notification sent (it opens with markup) is not the developer's ask and is left out
-export const weekOf = (flows: unknown[], now: number) => workOf(flows, now).filter(f => !f.task.startsWith('<'))
+export const weekOf = (flows: unknown[], now: number) => workOf(flows, now).filter(f => !isSent(f.task))
+// A task the developer did not write: a plugin's or a notification's (it opens with markup), or one of Cockpit's own
+// buttons (a skill, or a tip's ask)
+export const OWN_ASK = 'Cockpit asks: '
+const isSent = (task: string) => task.startsWith('<') || task.startsWith('Use the cockpit:') || task.startsWith(OWN_ASK)
 // Every finished flow of the week, sent ones too: the work Claude did after an agent's notice is still lines and changes
 function workOf(flows: unknown[], now: number): Flow[] {
   const byId = new Map<string, Flow>()
@@ -60,10 +61,12 @@ function workOf(flows: unknown[], now: number): Flow[] {
 export const isChange = (f: Flow) => typeof f.editAt === 'number' && f.add + f.del > 0
 // A test run passed after its last edit
 export const isTested = (f: Flow) => typeof f.testAt === 'number' && typeof f.editAt === 'number' && f.testAt > f.editAt
+// A test run after its last edit that could not be judged: neither tested nor untested
+const isUnknown = (f: Flow) => !isTested(f) && typeof f.ranAt === 'number' && typeof f.editAt === 'number' && f.ranAt > f.editAt
 
 export function insights(flows: unknown[], now: number): Week | null {
   const work = workOf(flows, now)
-  const week = work.filter(f => !f.task.startsWith('<'))
+  const week = work.filter(f => !isSent(f.task))
   if (!week.length) return null
   const add = work.reduce((a, f) => a + f.add, 0)
   const del = work.reduce((a, f) => a + f.del, 0)
@@ -71,12 +74,14 @@ export function insights(flows: unknown[], now: number): Week | null {
   const summary = `${count(week.length, 'task')} with Claude · ${hm(ms)}${add + del ? ` · +${add} −${del}` : ''}`
   const tips: Tip[] = []
   // Changes with no test run after the edit: the last ten changes, worth saying at half or more of at least three
-  const changes = work.filter(isChange).slice(-10)
+  const changes = work.filter(f => isChange(f) && !isUnknown(f)).slice(-10)
   const untested = changes.filter(f => !isTested(f)).length
-  if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `${untested} of the last ${changes.length} changes had no test run after the edit`, act: 'run the tests', action: 'verify' })
+  if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `${untested} of the last ${changes.length} changes had no passing test run after the edit`, act: 'run the tests', action: 'verify' })
   // Tasks stopped part way, of the last ten
+  // Stopping to rephrase is steering, not leaving work: a stop followed within minutes by the next task does not count
   const last = week.slice(-10)
-  const stopped = last.filter(f => f.status === 'aborted').length
+  const next = (f: Flow) => week[week.indexOf(f) + 1]
+  const stopped = last.filter(f => f.status === 'aborted' && !(next(f) && next(f)!.startedAt - (f.endedAt ?? f.startedAt) < 5 * 60_000)).length
   if (stopped >= 2) tips.push({ text: `${stopped} of the last ${last.length} tasks were stopped part way`, act: 'Status shows what they left', action: 'status' })
   // Tasks that needed many turns: the one that took most is named
   const long = week.filter(f => (f.turns ?? 1) >= 3)

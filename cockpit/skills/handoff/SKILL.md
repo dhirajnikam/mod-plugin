@@ -16,7 +16,7 @@ Write what the next person needs to continue without asking. The next person may
 
 ## Write
 
-To `.cockpit/handoff.md` (Cockpit's folder is kept out of git, so only this machine has it). Overwrite the previous one. Reply with the whole note too, and say it was saved there and that pasting it is how to pass it to a teammate.
+To `.cockpit/handoff.md` (Cockpit's folder is kept out of git, so only this machine has it). Overwrite the previous one.
 
 ```
 # Handoff · <date time> · <branch>
@@ -34,4 +34,4 @@ Watch out: <a failing check, a fragile file, a setting that must not change>
 
 ## Reply
 
-One line saying where the note is, then the `Next:` line, so it shows in the chat too.
+The whole note, then one line saying it was saved to `.cockpit/handoff.md` and that pasting it is how to pass it to a teammate.

@@ -1,6 +1,6 @@
 # Skills
 
-Cockpit ships six skills: instructions Claude Code loads with the plugin and follows when you ask for what they do. Each one reads what Cockpit and git already know about your work and answers in a fixed, short shape: the answer first, one idea per line, and at most one question at the end with Claude's guess attached.
+Cockpit ships six skills: instructions Claude Code loads with the plugin and follows when you ask for what they do. Each one reads what Cockpit and git already know about your work and answers in a fixed, short shape: the answer first, one idea per line. Only Wrap up asks a question, once, before it parks any code.
 
 Ask in your own words ("where am I?", "write my standup"), type the skill's name (`/cockpit:status`), or press its name under **Ask Claude** on the [Overview](overview.md#this-week-and-ask-claude).
 

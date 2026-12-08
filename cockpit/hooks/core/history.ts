@@ -21,9 +21,14 @@ export async function saveHistory($: $) {
   const agents = [...disk.agents, ...s.pastAgents, ...s.agents.filter(a => a.status !== 'running').map(summary)]
   const dedupe = <T extends { id: string }>(xs: T[]) => [...new Map(xs.map(x => [x.id, x])).values()]
   // A flow kept by two sessions keeps its latest test mark, whichever session saw that run
-  const marks = new Map<string, number>()
-  for (const f of flows) if (typeof f.testAt === 'number' && f.testAt > (marks.get(f.id) ?? 0)) marks.set(f.id, f.testAt)
-  const tested = (f: Flow) => (marks.has(f.id) ? { ...f, testAt: marks.get(f.id)! } : f)
+  const latest = (key: 'testAt' | 'ranAt') => {
+    const m = new Map<string, number>()
+    for (const f of flows) if (typeof f[key] === 'number' && f[key]! > (m.get(f.id) ?? 0)) m.set(f.id, f[key]!)
+    return m
+  }
+  const tests = latest('testAt')
+  const runs = latest('ranAt')
+  const tested = (f: Flow) => ({ ...f, ...(tests.has(f.id) ? { testAt: tests.get(f.id)! } : {}), ...(runs.has(f.id) ? { ranAt: runs.get(f.id)! } : {}) })
   const commits = [...s.commits, ...disk.commits.filter(c => !s.commits.some(x => x.sha === c.sha))]
   await writeHistory($, dir, { flows: dedupe(flows).map(tested).slice(-200), agents: dedupe(agents).slice(-100), commits: commits.slice(0, 50) })
 }

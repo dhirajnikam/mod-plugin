@@ -9,10 +9,10 @@ import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
-import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll } from './flows/flows'
+import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, ranAll } from './flows/flows'
 import { saveHistory } from './core/history'
 import { onFlow } from './flows/flows-io'
-import { stepOf, activityOf, isEditTool } from './flows/tools'
+import { stepOf, activityOf, isEditTool, isTestRun, testExitCounts, outcomeOf } from './flows/tools'
 
 // The flow-opening half of a prompt: a new flow, the repo read first; returns its id and the repo's changes as they
 // stood, to compare at the turn's end
@@ -40,11 +40,11 @@ export async function resumeFlow($: $, now: number) {
 }
 
 // A main-loop tool call, as it starts: it drives the activity line, the file list and the running flow's steps
-export function toolStarted($: $, tool: string, input: Record<string, unknown>, op: FileOp | null, at?: number) {
+export function toolStarted($: $, tool: string, input: Record<string, unknown>, op: FileOp | null) {
   const step = stepOf(tool, input)
   return set($, s => ({
     ...(op ? { ops: [...s.ops, op].slice(-200) } : {}),
-    ...toolFlow(s, step, op, activityOf(tool, input), at),
+    ...toolFlow(s, step, op, activityOf(tool, input)),
   }))
 }
 
@@ -61,6 +61,22 @@ export function toolFailed($: $, tool: string, deny: string | undefined, result:
 export async function testsPassed($: $, at: number) {
   await set($, s => testedAll(s, at))
   await saveHistory($)
+}
+
+// A shell call that went through: a test run is judged by its own exit when nothing after it can replace that, else by
+// what its output says; one that cannot be judged (in the background, or output that says neither) marks the earlier
+// changes unknown. A failure never gets here (the call reports an error) or is read as one, and changes nothing
+export async function testRunDone($: $, input: Record<string, unknown>, result: unknown, at: number) {
+  const cmd = String(input.command ?? '')
+  if (!isTestRun(cmd)) return
+  const bg = input.run_in_background === true || /(^|[^&])&\s*$/.test(cmd.trim())
+  const out = typeof result === 'string' ? result : JSON.stringify(result ?? '')
+  const verdict = bg ? 'unknown' : testExitCounts(cmd) ? 'pass' : outcomeOf(out)
+  if (verdict === 'pass') await testsPassed($, at)
+  else if (verdict === 'unknown') {
+    await set($, s => ranAll(s, at))
+    await saveHistory($)
+  }
 }
 
 export async function toolDone($: $, tool: string, op: FileOp | null) {

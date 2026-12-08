@@ -184,19 +184,31 @@ export function resumedFlow(s: Ph, now: number): Partial<Ph> {
 }
 
 // A main-loop tool call as it starts: the running flow counts it and the step it reaches; the mirror keeps the step
-export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null, activity?: string, at?: number): Partial<Ph> {
-  // When it last edited; when it was tested is set only by a test run that passed (testedAll)
-  const when = at === undefined || step !== 'Implement' ? {} : { editAt: at }
+export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null, activity?: string): Partial<Ph> {
   return {
     ...(activity === undefined ? {} : activityNow(activity)),
     ...(step && !s.reached.includes(step) ? { reached: [...s.reached, step] } : {}),
-    flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(step ? withStep(f, step) : {}), ...when })),
+    flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), ...(step ? withStep(f, step) : {}) })),
   }
 }
 
-// A test run succeeded at `at`: every finished change before it, this session's and the history's, counts as tested
+// An edit that went through at `at`, the main loop's or a subagent's: its lines count and the running flow was last
+// edited then. A refused or failed edit changed nothing, so it never gets here
+export function editLanded(s: Ph, op: { add?: number; del?: number } | null, at: number): Partial<Ph> {
+  return { flows: patchFlow(s.flows, 'running', f => ({ add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), editAt: at })) }
+}
+
+// A test run succeeded at `at`: every change edited before it, this session's and the history's, counts as tested
 export function testedAll(s: Ph, at: number): Partial<Ph> {
-  const mark = (f: Flow) => (typeof f.editAt === 'number' && f.editAt <= at && (f.testAt ?? 0) < at ? { ...f, testAt: at } : f)
+  return markAll(s, at, 'testAt')
+}
+// A test run whose result could not be judged (piped on, in the background, output that says neither): the changes
+// before it are neither tested nor untested, so the tip leaves them out instead of accusing them
+export function ranAll(s: Ph, at: number): Partial<Ph> {
+  return markAll(s, at, 'ranAt')
+}
+function markAll(s: Ph, at: number, key: 'testAt' | 'ranAt'): Partial<Ph> {
+  const mark = (f: Flow) => (typeof f.editAt === 'number' && f.editAt <= at && (f[key] ?? 0) < at ? { ...f, [key]: at } : f)
   return { past: s.past.map(mark), flows: s.flows.map(mark) }
 }
 
@@ -210,7 +222,7 @@ export function endedFlow(s: Ph, id: string, e: { isAborted?: boolean | undefine
   return {
     ...(isLast || s.flows.at(-1)?.status !== 'running' ? { isWorking: false, activity: 'Done' } : {}),
     ...(isLast ? { reached } : {}),
-    flows: s.flows.map(f => (f.id === id && (f.status === 'running' || (!isLast && f.status === 'aborted')) ? { ...f, status: e.isAborted ? ('aborted' as const) : ('done' as const), endedAt: now, reached, ms: e.durationMs } : f)),
+    flows: s.flows.map(f => (f.id === id && (f.status === 'running' || (!isLast && f.status === 'aborted')) ? { ...f, status: e.isAborted ? ('aborted' as const) : ('done' as const), endedAt: now, reached, ms: (f.turns ?? 1) > 1 && typeof f.ms === 'number' ? f.ms + e.durationMs : e.durationMs } : f)),
   }
 }
 
