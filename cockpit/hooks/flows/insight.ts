@@ -23,7 +23,7 @@ const cut = (s: string, n: number) => {
 }
 // A flow as read from the file: its fields of the right kinds, its task on one line with no control characters
 const clean = (f: Flow): Flow => {
-  const { editAt, testAt, ranAt, ...rest } = f
+  const { editAt, testAt, ranAt, failAt, ...rest } = f
   return {
     ...rest,
     // Direction overrides (U+202A-202E, U+2066-2069) could make a task's text read backwards in the pane
@@ -35,6 +35,7 @@ const clean = (f: Flow): Flow => {
     ...(typeof editAt === 'number' ? { editAt } : {}),
     ...(typeof testAt === 'number' ? { testAt } : {}),
     ...(typeof ranAt === 'number' ? { ranAt } : {}),
+    ...(typeof failAt === 'number' ? { failAt } : {}),
   }
 }
 
@@ -60,13 +61,19 @@ function workOf(flows: unknown[], now: number): Flow[] {
 // counts no lines, and a record from before 0.18 has no times: neither is known to be a change, so neither counts
 export const isChange = (f: Flow) => typeof f.editAt === 'number' && f.add + f.del > 0
 // A test run passed after its last edit
-export const isTested = (f: Flow) => typeof f.testAt === 'number' && typeof f.editAt === 'number' && f.testAt > f.editAt
+export const isTested = (f: Flow) => typeof f.testAt === 'number' && typeof f.editAt === 'number' && f.testAt >= f.editAt
 // A test run after its last edit that could not be judged: neither tested nor untested
-const isUnknown = (f: Flow) => !isTested(f) && typeof f.ranAt === 'number' && typeof f.editAt === 'number' && f.ranAt > f.editAt
+const isUnknown = (f: Flow) => !isTested(f) && typeof f.ranAt === 'number' && typeof f.editAt === 'number' && f.ranAt >= f.editAt && !(typeof f.failAt === 'number' && f.failAt >= f.ranAt)
 
 export function insights(flows: unknown[], now: number): Week | null {
   const work = workOf(flows, now)
-  const week = work.filter(f => !isSent(f.task))
+  const asked = work.filter(f => !isSent(f.task))
+  // Stopping to rephrase is steering, not leaving work: a stop followed within minutes by the next ask is one task
+  const rephrased = (f: Flow) => {
+    const next = asked[asked.indexOf(f) + 1]
+    return f.status === 'aborted' && !!next && next.startedAt - (f.endedAt ?? f.startedAt) < 5 * 60_000
+  }
+  const week = asked.filter(f => !rephrased(f))
   if (!week.length) return null
   const add = work.reduce((a, f) => a + f.add, 0)
   const del = work.reduce((a, f) => a + f.del, 0)
@@ -78,10 +85,8 @@ export function insights(flows: unknown[], now: number): Week | null {
   const untested = changes.filter(f => !isTested(f)).length
   if (changes.length >= 3 && untested * 2 >= changes.length) tips.push({ text: `${untested} of the last ${changes.length} changes had no passing test run after the edit`, act: 'run the tests', action: 'verify' })
   // Tasks stopped part way, of the last ten
-  // Stopping to rephrase is steering, not leaving work: a stop followed within minutes by the next task does not count
   const last = week.slice(-10)
-  const next = (f: Flow) => week[week.indexOf(f) + 1]
-  const stopped = last.filter(f => f.status === 'aborted' && !(next(f) && next(f)!.startedAt - (f.endedAt ?? f.startedAt) < 5 * 60_000)).length
+  const stopped = last.filter(f => f.status === 'aborted').length
   if (stopped >= 2) tips.push({ text: `${stopped} of the last ${last.length} tasks were stopped part way`, act: 'Status shows what they left', action: 'status' })
   // Tasks that needed many turns: the one that took most is named
   const long = week.filter(f => (f.turns ?? 1) >= 3)
@@ -95,8 +100,8 @@ export function insights(flows: unknown[], now: number): Week | null {
 
 // The tips the pane shows: the untested tip waits while the current task's tests have passed, so it never argues with
 // Checks above it; a pane under 40 columns shows one
-export function visibleTips(w: Week | null, o: { testedNow: boolean; narrow: boolean }): Tip[] {
-  return (w?.tips ?? []).filter(t => !(o.testedNow && t.action === 'verify')).slice(0, o.narrow ? 1 : 2)
+export function visibleTips(w: Week | null, o: { testedNow: boolean; narrow: boolean; quiet?: string[] }): Tip[] {
+  return (w?.tips ?? []).filter(t => !(o.testedNow && t.action === 'verify') && !(t.action && o.quiet?.includes(t.action))).slice(0, o.narrow ? 1 : 2)
 }
 
 // The skills worth one press now: none mid-turn or while something waits on you; with changes, check and hand off;

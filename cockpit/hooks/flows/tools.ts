@@ -4,9 +4,6 @@ import { base } from '../core/text'
 const A = (t: string): Line => ({ t: `+ ${t}`, k: 'a' })
 const D = (t: string): Line => ({ t: `− ${t}`, k: 'd' })
 const lines = (s: string) => s.replace(/\r/g, '').split('\n')
-// A shell command that runs tests: a test runner, or a project script named test, ci or check. Each part of a chain is
-// read on its own, and a part that only reads or prints (`grep -rn test`, `ls tests`, `echo test`, `git checkout -b
-// test-x`) is never a test run, whatever words follow it
 // A test run is decided by what runs, never by the word "test" somewhere in the line. Each part of a chain (split
 // outside quotes) is read as a command: env settings and wrappers (sudo, timeout, npx, bundle exec, python -m, pnpm
 // exec...) are skipped, then the program must be a test runner, a tool whose sub-command or target runs tests (`go
@@ -22,11 +19,15 @@ const SUB: Record<string, RegExp> = {
 const PM = /^(npm|pnpm|yarn|bun)$/
 const PM_FLAG_ARG = /^(--prefix|-C|--dir|--filter|-F|--workspace|-w)$/
 const MONO = /^(turbo|nx|lerna)$/
-const BUILD = /^(mvn|mvnw|gradle|gradlew)$/
+const BUILD = /^(mvn|mvnw|gradle|gradlew|xcodebuild|sbt|ant)$/
 const WRAP = /^(sudo|time|nice|env|npx|pnpx|bunx|exec|xvfb-run|nohup|stdbuf|caffeinate)$/
 const INTERP = /^(bash|sh|zsh|python[\d.]*|node|ruby|perl|php)$/
 const CONTAINER = /^(docker|podman|docker-compose)$/
-const NOT_A_RUN = /^(--?(version|help|h|list|list-tests|collect-only|co|listTests|dry-run|no-run|fixtures|clearCache|showConfig|watch|watchAll|ui|init)|install|i|ci|add|remove|view|info|init|list)$/
+// A flag anywhere, or a sub-command right after the program, that means no tests run
+const NOT_A_RUN = /^--?(version|help|h|list|list-tests|collect-only|co|listTests|dry-run|no-run|fixtures|clearCache|showConfig|watch|watchAll|ui|init)$/
+const NOT_A_RUN_SUB = /^(install|i|ci|add|remove|view|info|init|list|ls)$/
+// Programs that read, write or fetch: `<program> test` from one of these names a file or a word, never a suite
+const NOT_A_RUNNER = /^(grep|rg|ag|ls|cat|head|tail|less|more|echo|printf|find|wc|git|cd|tree|stat|file|which|type|man|awk|sed|mkdir|touch|rm|cp|mv|ln|chmod|chown|curl|wget|export|open|code|vim|nano|tar|zip|unzip|scp|rsync|kill|pkill|ssh|test|\[)$/
 const TEST_SCRIPT = /^(run[_-]?)?tests?(\.(sh|bash|py|js|mjs|ts|rb|pl|ps1))?$|^run[_-](all[_-])?tests?([_-]\w+)?\.\w+$|^test_[\w-]+\.py$|_test\.(py|go|rb|js|ts)$|\.(test|spec)\.\w+$/
 const leaf = (w: string) => w.replace(/^.*\//, '')
 const bare = (w: string) => leaf(w).replace(/\.(c?js|mjs|cjs|phar)$/, '')
@@ -41,19 +42,23 @@ function runsTests(part: string): boolean {
     else if (w[0] === 'timeout' || w[0] === 'gtimeout') { drop(1); while (w[0]?.startsWith('-')) drop(1); drop(1) }
     else if (w[0] && WRAP.test(w[0])) { drop(1); while (w[0]?.startsWith('-')) drop(1) }
     else if (w[0] === 'bundle' && w[1] === 'exec') drop(2)
-    else if (/^(uv|poetry|pipenv|hatch)$/.test(w[0] ?? '') && w[1] === 'run') drop(2)
+    else if (/^(uv|poetry|pipenv|hatch)$/.test(w[0] ?? '') && w[1] === 'run') { drop(2); while (w[0]?.startsWith('-')) drop(1) }
     else if (/^python[\d.]*$/.test(w[0] ?? '') && w[1] === '-m') drop(2)
     else if (PM.test(w[0] ?? '') && /^(exec|dlx|x)$/.test(w[1] ?? '')) drop(2)
     else break
   }
   const prog = leaf(w[0] ?? '')
   let args = w.slice(1)
-  if (!prog || args.some(a => NOT_A_RUN.test(a))) return false
+  if (!prog || args.some(a => NOT_A_RUN.test(a)) || NOT_A_RUN_SUB.test(args[0] ?? '')) return false
   if (/^(tox|nox)$/.test(prog) && args.includes('-l')) return false
   if (RUNNER.test(bare(prog))) return true
   if (SUB[prog]?.test(args[0] ?? '')) return true
   if (prog === 'claude' && args[0] === 'plugin' && args[1] === 'test') return true
-  if (CONTAINER.test(prog)) return args.some((_, k) => k > 0 && runsTests(args.slice(k).join(' ')))
+  // A container's run or exec: the command it runs is after the image or service name, wherever the flags end
+  if (CONTAINER.test(prog)) {
+    const at = args.findIndex(a => a === 'run' || a === 'exec')
+    return at >= 0 && args.some((a, k) => k > at + 1 && !a.startsWith('-') && runsTests(args.slice(k).join(' ')))
+  }
   if (INTERP.test(prog) && args[0] === '-c') return isTestRun(args[1] ?? '')
   if (prog === 'node' && args.includes('--test')) return true
   if (PM.test(prog)) {
@@ -65,8 +70,10 @@ function runsTests(part: string): boolean {
     }
     const sub = args[0] ?? ''
     if (/^(test|t|tst)$/.test(sub)) return true
-    const script = sub === 'run' || sub === 'run-script' ? args[1] : prog === 'npm' || prog === 'bun' ? undefined : RUNNER.test(sub) ? 'test' : sub
-    return !!script && /^test([:._-][\w-]+)*$/.test(script) && !/watch|dev|ui/.test(script)
+    let rest = sub === 'run' || sub === 'run-script' ? args.slice(1) : prog === 'npm' || prog === 'bun' ? [] : RUNNER.test(sub) ? ['test'] : args
+    while (rest.length && rest[0]!.startsWith('-')) rest = PM_FLAG_ARG.test(rest[0]!) ? rest.slice(2) : rest.slice(1)
+    const script = rest[0]
+    return !!script && /^(test|e2e|spec)([:._-][\w-]+)*$/.test(script) && !/(^|[:._-])(watch|dev|ui)($|[:._-])/.test(script)
   }
   if (prog === 'make') return args.some(a => /^(tests?|check|tests?[-_][\w-]+)$/.test(a))
   if (MONO.test(prog)) return args.some(a => /^(test|[\w@/.-]+:test)$/.test(a))
@@ -79,7 +86,9 @@ function runsTests(part: string): boolean {
     return TEST_SCRIPT.test(leaf(file))
   }
   if (prog === 'rails' || prog === 'artisan') return args[0] === 'test'
-  return w[0]!.includes('/') && TEST_SCRIPT.test(prog)
+  if (w[0]!.includes('/') && TEST_SCRIPT.test(prog)) return true
+  // Any other tool's own test command: ng test, hatch test, deno task test, mytool build test
+  return /^\w[\w.+-]*$/.test(prog) && !NOT_A_RUNNER.test(prog) && (args[0] === 'test' || (args[0] === 'build' && args[1] === 'test'))
 }
 // A part of a chain and the operator that follows it ('' for the last); quotes keep their operators
 const chain = (cmd: string) => {
@@ -111,10 +120,16 @@ export const testExitCounts = (cmd: string) => {
 }
 // What a test command's output says when its exit cannot: a count of failures, a pass count, or nothing to go by
 export function outcomeOf(out: string): 'pass' | 'fail' | 'unknown' {
-  if (/\b[1-9]\d* (failed|failing|failures?|errors?)\b|Tests?:.*\b[1-9]\d* failed|\bexit(ed)?( code| status)?:? [1-9]/i.test(out) || /\bFAIL(ED)?\b/.test(out)) return 'fail'
-  if (/\b[1-9]\d* (passed|passing|tests? passed)\b|^OK\b|all tests passed|\bexit(ed)?( code| status)?:? 0\b/im.test(out)) return 'pass'
+  // Read summary lines only (a test's own name may hold "fails"): those with a count, a verdict word or an exit
+  const lines = out.split('\n').filter(l => /\d|BUILD|^\s*(OK|FAIL|not ok)\b|exit/i.test(l) && l.length < 200)
+  const text = lines.join('\n')
+  if (/^\s*not ok\b|^# fail\s+[1-9]|\b[1-9]\d* (failed|failing|failures?|errors?|fail)\b|\b(Failures|Errors|Failed): [1-9]|Tests?:.*\b[1-9]\d* failed|\bexit(ed)?( code| status)?:? [1-9]/im.test(text) || /\bFAIL(ED)?\b|BUILD FAILURE/.test(text)) return 'fail'
+  if (/\b[1-9]\d* (passed|passing|pass|tests? passed)\b|^OK\b|BUILD SUCCESS|all tests passed|\bexit(ed)?( code| status)?:? 0\b/m.test(text)) return 'pass'
   return 'unknown'
 }
+// A run that names a file or a test (path::name, -k, -t, --filter, a test file) covers only what it ran: it says
+// nothing of the week's other changes
+export const isNarrowRun = (cmd: string) => /::|\s(-k|-t|-run|--run|--grep|-g|--filter|--testNamePattern|--test-name-pattern|--spec)(\s|=)|\s\S*(test_\w+\.py|_test\.(py|go|rb)|\.(test|spec)\.\w+)\b|\scargo\s+test\s+(?!-)\S/.test(` ${cmd}`)
 // The tools that write or edit a file: the one list every reader of "did this change a file" goes by
 export const EDIT_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit']
 export const isEditTool = (tool: string) => EDIT_TOOLS.includes(tool)

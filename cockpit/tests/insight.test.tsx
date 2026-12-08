@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { ok as out, posix, openMore } from './more'
 import { insights, weekOf, hm, visibleTips, asksNow, isTested } from '../hooks/flows/insight'
-import { isTestRun, stepOf, testExitCounts, outcomeOf } from '../hooks/flows/tools'
+import { isTestRun, stepOf, testExitCounts, outcomeOf, isNarrowRun } from '../hooks/flows/tools'
 import { testedAll, toolFlow, editLanded } from '../hooks/flows/flows'
 import { ASKS, askPrompt, TIP_ASKS } from '../hooks/pane/overview-tab'
 
@@ -30,10 +30,11 @@ const texts = (fs: unknown[]) => insights(fs, NOW)?.tips.map(t => t.text) ?? []
 
 test('a test run is what runs, never the word: runners, sub-commands, monorepo forms and test scripts count; naming "test" does not', () => {
   for (const c of ['npm test', 'cd /x && npm test', 'npm run test:unit', 'pnpm test', 'yarn test', 'bundle exec rspec', 'make check', 'make -C api test', 'mvn verify', './gradlew test', 'vendor/bin/phpunit', 'php vendor/bin/phpunit', 'go test ./...', 'cargo test', 'python -m pytest', 'pytest -l', 'npx vitest run', 'claude plugin test ./cockpit', 'CI=1 npm test', 'python manage.py test', 'bin/rails test', 'php artisan test', 'just test', 'bazel test //...', 'node --test', 'sudo -E time pytest -x', 'uv run pytest', './test.sh', 'bash scripts/run_tests.sh', 'python test_api.py', 'python -m unittest discover',
-    'timeout 300 npm test', 'pnpm vitest run', 'pnpm exec vitest run', 'yarn jest', '(cd web && npm test)', 'pnpm -r test', 'pnpm --filter web test', 'npm --prefix web test', 'yarn workspace web test', 'turbo run test', 'nx run web:test', 'lerna run test', 'docker compose run --rm app pytest', 'node node_modules/.bin/jest', 'node --experimental-vm-modules node_modules/jest/bin/jest.js', 'xvfb-run npm test', 'sh -c "npm test"'])
+    'timeout 300 npm test', 'pnpm vitest run', 'pnpm exec vitest run', 'yarn jest', '(cd web && npm test)', 'pnpm -r test', 'pnpm --filter web test', 'npm --prefix web test', 'yarn workspace web test', 'turbo run test', 'nx run web:test', 'lerna run test', 'docker compose run --rm app pytest', 'node node_modules/.bin/jest', 'node --experimental-vm-modules node_modules/jest/bin/jest.js', 'xvfb-run npm test', 'sh -c "npm test"',
+    'ng test', 'xcodebuild -scheme App test', 'sbt test', 'hatch test', 'uv run --frozen pytest', 'npm run e2e', 'npm run -w web test', 'npm run test:suite', 'cargo test add', 'npm test -- -t init', 'docker exec web npm test'])
     expect([c, isTestRun(c)]).toEqual([c, true])
   for (const c of ['grep -rn test src', 'ls tests', 'cat test.log', 'echo test', 'git checkout -b test-branch', 'npx tsc --noEmit', 'npm run lint', 'find . -name test', 'cat tests/x', 'rg test', 'mkdir tests', 'npm install -D jest', 'export NODE_ENV=test', 'curl http://localhost:3000/test', 'npm ci', 'jest --version', 'pytest --collect-only', 'npx jest --listTests', 'touch test.txt', 'rm -rf tests', 'docker build -t test .', 'pip install pytest', 'yarn add vitest', 'npm view jest',
-    'yarn check', 'npm run check', 'npm run ci', 'jest --clearCache', 'pytest --fixtures', 'command -v pytest', 'tox -l', 'nox -l', 'cargo test --no-run', 'node test/server.js', 'git commit -m "wip && pytest && done"', 'jest --watch', 'jest --showConfig', 'vitest list', 'vitest --ui', 'npm run test:watch', 'python tests/fixtures/gen.py', 'bash test-deploy.sh', './test_connection.sh', 'node tests/seed.js', 'make checkstyle'])
+    'yarn check', 'npm run check', 'npm run ci', 'jest --clearCache', 'pytest --fixtures', 'command -v pytest', 'tox -l', 'nox -l', 'cargo test --no-run', 'node test/server.js', 'git commit -m "wip && pytest && done"', 'jest --watch', 'jest --showConfig', 'vitest list', 'vitest --ui', 'npm run test:watch', 'python tests/fixtures/gen.py', 'bash test-deploy.sh', './test_connection.sh', 'node tests/seed.js', 'make checkstyle', 'docker build -t test .', 'npm run test:ui', 'grep test x', 'test -f a'])
     expect([c, isTestRun(c)]).toEqual([c, false])
   // Its exit is the tests' only when nothing after it can replace it
   for (const c of ['npm test', 'npm test && echo ok', 'cd x && pytest', 'set -o pipefail; npm test | tail -20', 'npm test 2>&1'])
@@ -42,6 +43,9 @@ test('a test run is what runs, never the word: runners, sub-commands, monorepo f
     expect([c, testExitCounts(c)]).toEqual([c, false])
   // When it cannot, the output decides, or nothing does
   expect([outcomeOf('Tests: 12 passed, 12 total'), outcomeOf('3 failed, 9 passed'), outcomeOf('FAIL src/a.test.ts'), outcomeOf('== 14 passed in 2.1s =='), outcomeOf('exit 0'), outcomeOf('done')]).toEqual(['pass', 'fail', 'fail', 'pass', 'pass', 'unknown'])
+  // Maven, bun, TAP; a test named for failing is not a failure
+  expect([outcomeOf('Tests run: 5, Failures: 1, Errors: 0\n[INFO] BUILD FAILURE'), outcomeOf(' 9 pass\n 2 fail'), outcomeOf('ok 1 a\nnot ok 2 b\nOK'), outcomeOf('✓ shows an error when login fails\n 3 pass\n 0 fail'), outcomeOf('[INFO] BUILD SUCCESS')]).toEqual(['fail', 'fail', 'fail', 'pass', 'pass'])
+  expect([isNarrowRun('pytest tests/test_a.py::test_one'), isNarrowRun('npm test -- -t init'), isNarrowRun('cargo test add'), isNarrowRun('go test ./...'), isNarrowRun('npm test')]).toEqual([true, true, true, false, false])
   expect(stepOf('Bash', { command: 'bundle exec rspec' })).toBe('Verify')
   expect(stepOf('Bash', { command: 'grep -rn test src' })).toBe('Explore')
 })
@@ -156,6 +160,8 @@ test('a history someone edited by hand never throws, and never shows NaN, huge n
 test('stopping to rephrase is not a stopped task; Cockpit\'s own asks are not your tasks', () => {
   const steer = [flow('a', 5 * H, { status: 'aborted' }), { ...flow('b', 5 * H - 2 * 60_000) }, flow('c', 3 * H, { status: 'aborted' }), flow('d', 3 * H - 60_000)]
   expect(texts(steer)).toEqual([])
+  // and each rephrase is one task, not two
+  expect(insights(steer, NOW)!.summary).toBe('2 tasks with Claude · 2m')
   const left = [flow('a', 5 * H, { status: 'aborted' }), flow('b', 4 * H), flow('c', 3 * H, { status: 'aborted' }), flow('d', 2 * H)]
   expect(texts(left)).toEqual(['2 of the last 4 tasks were stopped part way'])
   const own = [flow('x', H, { task: 'Use the cockpit:status skill: where does my work stand?', turns: 4 }), flow('y', 2 * H, { task: `${TIP_ASKS.verify.prompt}`, turns: 3 }), flow('z', 3 * H)]
@@ -403,6 +409,51 @@ test('a refused edit is no change; a subagent\'s edit is one; a run in the backg
   await $.tool.call({ tool: 'Bash', command: 'npm test', run_in_background: true, tool_use_id: 'bg' } as never).catch(() => null)
   expect(flows().slice(3).every(f => typeof f.ranAt === 'number' && f.testAt === undefined)).toBe(true)
   expect(insights(flows(), NOW + 86_400_000)).toMatchObject({ tips: [] })
+})
+
+test('a read after a passing test changes nothing; one test of one file covers its task only; a failing run brings back what an unjudged one hid; a hidden tip stays hidden', { timeoutMs: 20_000 }, async ($, on) => {
+  let out = 'ok'
+  let fail = false
+  on('tool.call', async (_: unknown, e: any) => (e.tool === 'Bash' && fail ? { result: 'Error: 1 failed', isError: true } : { result: e.tool === 'Bash' ? out : 'done' }) as never)
+  on('prompt.submit', async (_: unknown, e: any) => ({ text: e.text }))
+  on('turn.complete', async () => ({ text: '' }))
+  on('model.complete', async () => ({ value: { isAnswered: false, reason: 'empty-reply' } }) as never)
+  const disk = stand(on, JSON.stringify({ version: 1, flows: [], agents: [], commits: [] }))
+  await $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never)
+  let n = 0
+  const task = async (calls: any[]) => {
+    const t = `task ${++n}`
+    await $.prompt.submit({ text: t, command: null, isMeta: false, origin: { kind: 'composer' } } as never)
+    await $.turn.start({ text: t, turnId: t } as never).catch(() => null)
+    for (const c of calls) await $.tool.call({ tool_use_id: `c${n}-${c.tool}-${Math.random()}`, ...c } as never).catch(() => null)
+    await $.turn.complete({ answer: 'ok', reason: 'answer', turnId: t, isAborted: false, durationMs: 5000 } as never)
+  }
+  const ed = { tool: 'Edit', file_path: '/repo/a.ts', old_string: 'a', new_string: 'b\nc' }
+  const later = NOW + 86_400_000
+  const tips = () => insights(saved(disk).flows, later)?.tips.map(t => t.text) ?? []
+  await task([ed, { tool: 'Bash', command: 'npm test' }])
+  await task([ed, { tool: 'Bash', command: 'rm -rf coverage && npm test' }, { tool: 'Read', file_path: '/repo/a.ts' }])
+  await task([{ ...ed, file_path: '/repo/README.md' }])
+  expect(tips()).toEqual([])
+  // One test of one file covers its own task, not the week
+  await task([ed])
+  await task([ed, { tool: 'Bash', command: 'pytest tests/test_a.py::test_one' }])
+  expect(saved(disk).flows.map((f: any) => typeof f.testAt === 'number')).toEqual([true, true, false, false, true])
+  // A piped run with no counts cannot be judged; a later failing run brings those changes back
+  await task([ed])
+  out = 'done'
+  await task([ed, { tool: 'Bash', command: 'npm test | tail -3' }])
+  expect(tips()).toEqual([])
+  fail = true
+  await task([{ tool: 'Bash', command: 'npm test' }])
+  expect(tips()[0]).toBe('4 of the last 7 changes had no passing test run after the edit')
+  // Hidden for this repository, in its history file, so the next session keeps it hidden
+  const p = await $.ui.mount(pane('terminal', 60) as never)
+  await p.press({ key: 'wk-hide-verify' })
+  await new Promise(r => (globalThis as any).setTimeout(r, 100))
+  expect(text(await p.drawn())).not.toContain('had no passing test run')
+  await p.unmount()
+  expect(saved(disk).quiet).toEqual(['verify'])
 })
 
 test('two sessions open: the one that did not see the test run keeps the other\'s test marks when it saves', { timeoutMs: 20_000 }, async ($, on) => {

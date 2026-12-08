@@ -207,7 +207,16 @@ export function testedAll(s: Ph, at: number): Partial<Ph> {
 export function ranAll(s: Ph, at: number): Partial<Ph> {
   return markAll(s, at, 'ranAt')
 }
-function markAll(s: Ph, at: number, key: 'testAt' | 'ranAt'): Partial<Ph> {
+// A run of one file or test passed at `at`: only the running task, if edited before it, counts as tested
+export function testedRunning(s: Ph, at: number): Partial<Ph> {
+  return { flows: patchFlow(s.flows, 'running', f => (typeof f.editAt === 'number' && f.editAt <= at ? { testAt: at } : {})) }
+}
+// A test run failed at `at`: the changes before it are marked so, and a run that could not be judged before it no
+// longer hides them (a mark, not a deletion, so a save that merges an older copy cannot bring the hiding back)
+export function unjudged(s: Ph, at: number): Partial<Ph> {
+  return markAll(s, at, 'failAt')
+}
+function markAll(s: Ph, at: number, key: 'testAt' | 'ranAt' | 'failAt'): Partial<Ph> {
   const mark = (f: Flow) => (typeof f.editAt === 'number' && f.editAt <= at && (f[key] ?? 0) < at ? { ...f, [key]: at } : f)
   return { past: s.past.map(mark), flows: s.flows.map(mark) }
 }

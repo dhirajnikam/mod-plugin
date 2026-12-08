@@ -26,6 +26,7 @@ import { ticketLabel } from '../tickets/tickets'
 import type { Neuron } from '../ui/svg'
 import { modeOf, MODES } from '../core/modes'
 import { insights, visibleTips, asksNow, OWN_ASK } from '../flows/insight'
+import { saveHistory } from '../core/history'
 
 // Cockpit's skills, one press each: the prompt names the skill, so Claude loads it whatever the host does with a slash
 export const ASKS: { id: string; label: string; ask: string }[] = [
@@ -42,6 +43,12 @@ export const TIP_ASKS = {
   verify: { label: 'Ask Claude to run the tests ›', prompt: `${OWN_ASK}run this project's own test suite once, as its README or scripts name it, on its own: not piped, not in the background. Tell me in one line whether it passed. Change no files.` },
   status: { label: 'Ask Claude what they left ›', prompt: 'Use the cockpit:status skill: what did my stopped tasks leave unfinished?' },
 } as const
+// Hides a tip for this repository: kept in .cockpit/history.json's `quiet`, so it stays hidden next session
+async function hideTip($: $, action: string) {
+  await set($, s => ({ quietTips: [...new Set([...s.quietTips, action])], ui: { ...s.ui, testAskAt: 0 } }))
+  await saveHistory($)
+  await toast($, 'Tip hidden for this repository; remove "quiet" from .cockpit/history.json to bring it back')
+}
 export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`
 
 export function Overview($: $, v: V) {
@@ -95,7 +102,9 @@ export function Overview($: $, v: V) {
   }
   // The week's work, and the tips worth showing now (insight.ts decides which)
   const week = insights([...s.past, ...s.flows], v.now)
-  const tips = visibleTips(week, { testedNow: vs.cases.length > 0 && !vs.fail && !vs.running, narrow: w < 40 })
+  const tips = visibleTips(week, { testedNow: vs.cases.length > 0 && !vs.fail && !vs.running, narrow: w < 40, quiet: s.quietTips })
+  // The tip's own ask ran and the tip is still there: say why, once that turn is over
+  const unseen = s.ui.testAskAt > 0 && !s.isWorking && tips.some(x => x.action === 'verify')
   const busy = s.isWorking || needs !== ''
   const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length, history: s.past.length > 0 }).map(id => ASKS.find(a => a.id === id)!)
   const AskButton = (a: (typeof ASKS)[number], at: string) => (
@@ -229,10 +238,20 @@ export function Overview($: $, v: V) {
                 {(!x.action || busy) && <Text color={t.dim}>{` · ${x.act}`}</Text>}
               </Text>
               {x.action && !busy && (
-                <Box paddingLeft={2}>
-                  <Button key={`wk-${x.action}`} plain onPress={() => submitPrompt($, TIP_ASKS[x.action!].prompt, () => void toast($, 'Could not ask Claude'))}>
-                    <Text color={t.accent} bold>{TIP_ASKS[x.action].label}</Text>
-                  </Button>
+                <Box paddingLeft={2} flexDirection="column">
+                  {x.action === 'verify' && unseen && <Text color={t.dim} wrap="wrap">Cockpit saw no test run it could read in that turn: a run piped on with no counts, or a test command it does not know</Text>}
+                  <Box columnGap={sp(v, 2)} flexWrap="wrap">
+                    <Button key={`wk-${x.action}`} plain onPress={() => {
+                      if (x.action === 'verify') void setUi($, { testAskAt: 1 })
+                      return submitPrompt($, TIP_ASKS[x.action!].prompt, () => void toast($, 'Could not ask Claude'))
+                    }}>
+                      <Text color={t.accent} bold>{TIP_ASKS[x.action].label}</Text>
+                    </Button>
+                    {/* An off switch, kept in this repository's history file */}
+                    <Button key={`wk-hide-${x.action}`} plain onPress={() => hideTip($, x.action!)}>
+                      <Text color={t.dim}>Hide this tip</Text>
+                    </Button>
+                  </Box>
                 </Box>
               )}
             </Box>

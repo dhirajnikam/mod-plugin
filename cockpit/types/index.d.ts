@@ -213,6 +213,8 @@ export type Flow = {
   testAt?: number
   // When a test run whose result could not be judged last ran after the edit: the change is then left out of the count
   ranAt?: number
+  // When a test run last failed after the edit: an unjudged run before that no longer hides the change
+  failAt?: number
 }
 
 export type PlanItem = { id: string; text: string; st: 'pending' | 'in_progress' | 'completed' }
@@ -256,6 +258,8 @@ export type Ph = {
   flows: Flow[]
   // Earlier sessions' flows and agent runs, read from the repository's .cockpit/history.json
   past: Flow[]
+  // The Overview tips hidden for this repository (kept in its history file): 'verify'
+  quietTips: string[]
   // When this session started (session.usage)
   sessionAt?: number
   pastAgents: Agent[]
@@ -341,6 +345,9 @@ export type Ph = {
     openCommit: string
     commitInfo: string
     collapsed: Record<string, boolean>
+    // When the untested tip's button sent its ask: once that turn ends with the tip still there, the pane says why
+    testAskAt: number
+
     treeSel: string
     more: boolean
     spawnOpen: boolean

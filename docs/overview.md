@@ -55,12 +55,15 @@ two tips (one under 40 columns), each with the number behind it and what to do:
   `mkdir tests`, `npm install -D jest`, `jest --watch` or `tox -l` are not. A run that passed, by its own exit or, when
   it was piped on (`npm test | tail`), by the counts in its output, covers every change made before it: the tip clears,
   this session and the next. One that failed changes nothing. One Cockpit cannot judge (sent to the background, or
-  output with no counts) leaves those changes out of the count rather than call them untested; so do records from
-  before 0.18, which carry no edit or test times. **Ask Claude to run the tests ›** starts one turn in which Claude
-  runs the project's own suite on its own and changes nothing. While the current task's tests have passed, the tip
+  output with no counts) leaves those changes out of the count rather than call them untested, until a run fails;
+  records from before 0.18, which carry no edit or test times, are left out too. A run of one file or one test
+  (`pytest tests/test_a.py::test_one`, `-k`, `-t`) covers only its own task. **Ask Claude to run the tests ›** starts one turn in which Claude
+  runs the project's own suite on its own and changes nothing; if that turn ends with the tip still there, the pane
+  says Cockpit saw no run it could read. **Hide this tip** turns it off for this repository (kept as `quiet` in
+  `.cockpit/history.json`; delete it to bring the tip back). While the current task's tests have passed, the tip
   waits, so it never argues with Checks;
 - **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**; a stop
-  followed within 5 minutes by your next task was a rephrase and does not count;
+  followed within 5 minutes by your next task was a rephrase: it is not a stop, and the two asks are one task;
 - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, with
   `/cockpit flow plan` to use before the next big ask.
 

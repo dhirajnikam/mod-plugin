@@ -16,9 +16,9 @@ import { goal } from './flows/goal'
 import { drawings } from './chat/drawings'
 import { carriesOn, promptQueued, promptOpens, promptRefused, promptStepped, turnCarries, turnStarts, turnEndFailed } from './flows/flow-hooks'
 import { turnEdited, turnEnded, resetTurns } from './flows/turns'
-import { toOp, isEditTool, stepOf } from './flows/tools'
+import { toOp, isEditTool, stepOf, isTestRun } from './flows/tools'
 import { editLanded } from './flows/flows'
-import { toolStarted, toolFailed, toolDone, testRunDone, mainTurnEnd, trackPlan } from './turn-io'
+import { toolStarted, toolFailed, toolDone, testRunDone, testRunFailed, mainTurnEnd, trackPlan } from './turn-io'
 import { loadAccounts } from './git/accounts'
 import { refreshRepo, loadGitPrefs } from './git/git'
 import { snapTurn } from './git/turns-io'
@@ -138,7 +138,10 @@ export const register: Register = (on, options) => {
         await agentToolDone($, e.tool, input, op, now)
         // A subagent's test run is the same evidence as the main loop's
         if (e.tool === 'Bash') await testRunDone($, input, r.result, now)
-      } else await sawRefusal($, e.tool, r)
+      } else {
+        await sawRefusal($, e.tool, r)
+        if (e.tool === 'Bash' && !r.deny) await testRunFailed($, input, now)
+      }
       return r
     }
     await toolStarted($, e.tool, input, op)
@@ -147,12 +150,15 @@ export const register: Register = (on, options) => {
     if (r.deny || r.isError) {
       await sawRefusal($, e.tool, r)
       await toolFailed($, e.tool, r.deny, r.result, now)
+      // A test run that failed is a verdict: changes an earlier run could not judge count again
+      if (e.tool === 'Bash' && !r.deny) await testRunFailed($, input, now)
       return r
     }
     // Set before anything awaits, so a failure below does not lose it
     if (isEditTool(e.tool) || op?.op === 'Delete') turnEdited()
     // The edit landed: its lines count and the flow was edited now (a shell command that writes too)
-    if (op || stepOf(e.tool, input) === 'Implement') await set($, s => editLanded(s, op, now))
+    // (never a read or a search, and not the rm of a chain that runs the tests)
+    if (isEditTool(e.tool) || op?.op === 'Delete' || (stepOf(e.tool, input) === 'Implement' && !isTestRun(String(input.command ?? '')))) await set($, s => editLanded(s, op, now))
     await toolDone($, e.tool, op)
     // A test run judged passed covers the code as it is now, so every change made before it counts as tested
     if (e.tool === 'Bash') await testRunDone($, input, r.result, now)

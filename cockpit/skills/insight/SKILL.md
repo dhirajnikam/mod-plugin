@@ -9,7 +9,7 @@ Find the few patterns in the last week of work that are worth changing, and say 
 
 ## Read
 
-1. `.cockpit/history.json`. Take `flows` whose `status` is `done` or `aborted` and whose `startedAt` (ms since 1970) falls in the last 7 days. For each: time is `ms`, else `endedAt - startedAt`; lines changed are `add + del`; `reached` lists the steps it got to; `turns` above 1 means it needed more than one go (its time is then `endedAt - startedAt`); `editAt` is when it last changed a file and `testAt` when a test run last passed after that, so it was tested only when `testAt` is after `editAt`. `commit` is set only when Cockpit's own commit card made the commit: use git, not this field, to say what is committed. A task whose text starts with `<` (a plugin or a notification sent it) is not counted as a task or named, but its lines and changes count.
+1. `.cockpit/history.json`. Take `flows` whose `status` is `done` or `aborted` and whose `startedAt` (ms since 1970) falls in the last 7 days. For each: time is `ms`, else `endedAt - startedAt`; lines changed are `add + del`; `reached` lists the steps it got to; `turns` above 1 means it needed more than one go (its `ms` is the working time of all its turns); `editAt` is when it last changed a file and `testAt` when a test run last passed after that, so it was tested only when `testAt` is after `editAt`. `commit` is set only when Cockpit's own commit card made the commit: use git, not this field, to say what is committed. A task whose text starts with `<` (a plugin or a notification sent it) is not counted as a task or named, but its lines and changes count.
 2. `agents` in the same file: each agent run's `type`, `status` and, for the testers, what they found.
 3. `git log --since="7 days ago" --numstat --format="%h %ad %s" --date=short`: commits, the files they touch most, and fix commits (`fix:` or "fix" in the subject) that follow soon after a change to the same file.
 
@@ -21,7 +21,7 @@ Count exactly as Cockpit's Overview does, so the numbers here match the ones in 
 
 - **The week**: flows with `status` `done` or `aborted`, `startedAt` in the 7 days before now and not in the future, each `id` once. Tasks you did not write (text starting with `<`, `Use the cockpit:` or `Cockpit asks:`) are not counted as tasks or named, but their lines and changes count. Time per flow is `ms` (the working time of all its turns), else `endedAt - startedAt`, never more than a week.
 - **Untested changes**: of the last ten flows that changed code (an `editAt` and `add + del` above 0; a record with no `editAt` is from before 0.18 and is left out), how many had no passing test run after their last edit (no `testAt` after `editAt`). A flow with a `ranAt` after `editAt` and no such `testAt` had a test run whose result could not be judged: leave it out. Worth saying at half or more of at least three: "N of the last M changes had no passing test run after the edit".
-- **Stopped tasks**: `aborted` flows among the last ten of the week, except one whose next task started within 5 minutes of its end (that was a rephrase). Worth saying at two or more.
+- **Stopped tasks**: `aborted` flows among the last ten of the week, except one whose next task started within 5 minutes of its end (that was a rephrase, and it is not counted as a task either). Worth saying at two or more.
 - **Many-turn tasks**: flows with `turns` of 3 or more. Worth saying at two or more; name the one with the most.
 
 Then, from git and the agents, which the Overview does not show:

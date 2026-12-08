@@ -7,9 +7,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - **This week** on the Overview: at most two tips from your last 7 days of work with Claude, right under what Claude
-  is doing now, each with its number and what to do: changes with no test run after the edit (**Ask Claude to run the
-  tests ›**; a test command that succeeds clears it), tasks stopped part way (**Ask Claude what they left ›**), tasks
+  is doing now, each with its number and what to do: changes with no passing test run after the edit (**Ask Claude to
+  run the tests ›**; a test run that passes clears it), tasks stopped part way (**Ask Claude what they left ›**), tasks
   that needed many turns. Shown only when there is a tip, with the week's tasks, time and lines under its heading.
+  **Hide this tip** turns a tip off for the repository.
   It counts work recorded from 0.18 on, so expect nothing for the first few tasks after updating.
 - **Skills**: six skills ship with the plugin, `cockpit:status`, `cockpit:insight`, `cockpit:standup`,
   `cockpit:ship-check`, `cockpit:handoff` and `cockpit:wrapup`. Each reads Cockpit's history and git and answers in a

@@ -9,10 +9,10 @@ import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
-import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, ranAll } from './flows/flows'
+import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, ranAll, testedRunning, unjudged } from './flows/flows'
 import { saveHistory } from './core/history'
 import { onFlow } from './flows/flows-io'
-import { stepOf, activityOf, isEditTool, isTestRun, testExitCounts, outcomeOf } from './flows/tools'
+import { stepOf, activityOf, isEditTool, isTestRun, testExitCounts, outcomeOf, isNarrowRun } from './flows/tools'
 
 // The flow-opening half of a prompt: a new flow, the repo read first; returns its id and the repo's changes as they
 // stood, to compare at the turn's end
@@ -72,11 +72,19 @@ export async function testRunDone($: $, input: Record<string, unknown>, result: 
   const bg = input.run_in_background === true || /(^|[^&])&\s*$/.test(cmd.trim())
   const out = typeof result === 'string' ? result : JSON.stringify(result ?? '')
   const verdict = bg ? 'unknown' : testExitCounts(cmd) ? 'pass' : outcomeOf(out)
-  if (verdict === 'pass') await testsPassed($, at)
-  else if (verdict === 'unknown') {
-    await set($, s => ranAll(s, at))
-    await saveHistory($)
-  }
+  if (verdict === 'fail') return testRunFailed($, input, at)
+  // A run of one file or one test covers the task it ran for, not the week
+  if (verdict === 'pass' && isNarrowRun(cmd)) await set($, s => testedRunning(s, at))
+  else if (verdict === 'pass') await testsPassed($, at)
+  else await set($, s => ranAll(s, at))
+  await saveHistory($)
+}
+
+// A test run that failed: an earlier run that could not be judged no longer hides the changes before it
+export async function testRunFailed($: $, input: Record<string, unknown>, at: number) {
+  if (!isTestRun(String(input.command ?? ''))) return
+  await set($, s => unjudged(s, at))
+  await saveHistory($)
 }
 
 export async function toolDone($: $, tool: string, op: FileOp | null) {

@@ -5,7 +5,7 @@ import { cockpitDir } from './repos'
 
 export const summary = (a: Agent): Agent => ({ ...a, log: [], prompt: '' })
 
-type History = { flows: Flow[]; agents: Agent[]; commits: Commit[] }
+type History = { flows: Flow[]; agents: Agent[]; commits: Commit[]; quiet?: string[] }
 const EMPTY: History = { flows: [], agents: [], commits: [] }
 
 // The repository's history: every finished flow and agent run, and Cockpit's commits, across sessions
@@ -21,16 +21,18 @@ export async function saveHistory($: $) {
   const agents = [...disk.agents, ...s.pastAgents, ...s.agents.filter(a => a.status !== 'running').map(summary)]
   const dedupe = <T extends { id: string }>(xs: T[]) => [...new Map(xs.map(x => [x.id, x])).values()]
   // A flow kept by two sessions keeps its latest test mark, whichever session saw that run
-  const latest = (key: 'testAt' | 'ranAt') => {
+  const latest = (key: 'testAt' | 'ranAt' | 'failAt') => {
     const m = new Map<string, number>()
     for (const f of flows) if (typeof f[key] === 'number' && f[key]! > (m.get(f.id) ?? 0)) m.set(f.id, f[key]!)
     return m
   }
   const tests = latest('testAt')
   const runs = latest('ranAt')
-  const tested = (f: Flow) => ({ ...f, ...(tests.has(f.id) ? { testAt: tests.get(f.id)! } : {}), ...(runs.has(f.id) ? { ranAt: runs.get(f.id)! } : {}) })
+  const fails = latest('failAt')
+  const tested = (f: Flow) => ({ ...f, ...(tests.has(f.id) ? { testAt: tests.get(f.id)! } : {}), ...(runs.has(f.id) ? { ranAt: runs.get(f.id)! } : {}), ...(fails.has(f.id) ? { failAt: fails.get(f.id)! } : {}) })
   const commits = [...s.commits, ...disk.commits.filter(c => !s.commits.some(x => x.sha === c.sha))]
-  await writeHistory($, dir, { flows: dedupe(flows).map(tested).slice(-200), agents: dedupe(agents).slice(-100), commits: commits.slice(0, 50) })
+  const quiet = [...new Set([...(disk.quiet ?? []), ...s.quietTips])]
+  await writeHistory($, dir, { flows: dedupe(flows).map(tested).slice(-200), agents: dedupe(agents).slice(-100), commits: commits.slice(0, 50), ...(quiet.length ? { quiet } : {}) })
 }
 
 // The file, then a backup copy of it: there is no rename to make a write whole, so a write cut short by a crash leaves
@@ -48,7 +50,8 @@ function parse(text: string): History | null {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null
     if ([d.flows, d.agents, d.commits].some(x => x !== undefined && !Array.isArray(x))) return null
     const records = <T,>(x: unknown, key: string) => (Array.isArray(x) ? x.filter(e => e && typeof e === 'object' && typeof (e as Record<string, unknown>)[key] === 'string') : []) as T[]
-    return { flows: records<Flow>(d.flows, 'id'), agents: records<Agent>(d.agents, 'id'), commits: records<Commit>(d.commits, 'sha') }
+    const quiet = Array.isArray(d.quiet) ? d.quiet.filter((x): x is string => typeof x === 'string') : []
+    return { flows: records<Flow>(d.flows, 'id'), agents: records<Agent>(d.agents, 'id'), commits: records<Commit>(d.commits, 'sha'), ...(quiet.length ? { quiet } : {}) }
   } catch {
     return null
   }
@@ -83,5 +86,6 @@ export async function loadHistory($: $) {
     past: d.flows.filter(f => !s.flows.some(x => x.id === f.id)),
     pastAgents: d.agents.filter(a => !s.agents.some(x => x.id === a.id)),
     commits: [...s.commits, ...d.commits.filter(c => !s.commits.some(x => x.sha === c.sha))].slice(0, 50),
+    quietTips: [...new Set([...s.quietTips, ...(d.quiet ?? [])])],
   }))
 }
