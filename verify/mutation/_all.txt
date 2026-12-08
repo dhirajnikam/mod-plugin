@@ -1,0 +1,26 @@
+mutate --all
+3 of 3 properties measured in 1 run. Properties with the same command, the same covered code and the same level are one run.
+
+From the weakest check to the strongest.
+score  killed  survived  planted  properties
+91.7%      11         1       12  insight-post, insight-counts, insight-input
+
+run 1 of 1. 3 properties: insight-post, insight-counts, insight-input
+$ claude plugin test ./cockpit
+mutate insight-post
+files cockpit/hooks/flows/insight.ts
+planted 12 of 75 possible edits (sampled, seed 1, at most 12).
+killed    11. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     11 of 12 caught of the defects that ran, 91.7%.
+
+survivors. Each is a defect the check did not notice.
+  cockpit/hooks/flows/insight.ts:49  number: 1 becomes 0
+
+next. Read the survivors, the weakest check first. For each one that is a gap in the check, add a case that fails with that defect in, then run this again. --min <percent> makes a score under it exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.

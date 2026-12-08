@@ -10,7 +10,7 @@ with an arrow only where it folds.
 ## From top to bottom
 
 A simpler Overview: since 0.8 it opens on **Now** (one sentence, then changed files, checks, agents and the pull request), then **Steps** (a plain checklist,
-the current one in bold) and **Approach** (the last three decisions as sentences). Everything described below sits behind **More**, folded by default.
+the current one in bold), **Approach** (the last three decisions as sentences), **This week** and **Ask Claude** (see [below](#this-week-and-ask-claude)). Everything described below sits behind **More**, folded by default.
 
 - **Ticket**, under the first sentence, once you tick one in the [Tickets tab](tickets.md): the ticket being worked
   on (and how many more), linking to that tab.
@@ -37,6 +37,23 @@ the current one in bold) and **Approach** (the last three decisions as sentences
 - **Decisions**: one line each, the question and what came of it; the judges' mode and rules are folded. See
   [Judges](judges.md).
 - **Earlier sessions**, folded: the last flows of earlier sessions, read from `.cockpit/history.json`.
+
+## This week and Ask Claude
+
+**This week** is what your last 7 days of work with Claude in this repository say, read from the finished tasks in
+`.cockpit/history.json` and this session's. It shows only when there is finished work, so a fresh install has no
+empty heading:
+
+- one summary line: the tasks, the time Claude spent on them, and the lines they changed (`4 tasks with Claude · 51m · +215 −47`);
+- at most two tips, each with the number behind it and what to do, shown only when the numbers say something:
+  - **untested changes**: half or more of at least three changes never reached Verify (`3 of the last 4 changes never
+    reached Verify · /cockpit test runs it`), with **Run tests now ›**, which starts the Verify pipeline;
+  - **stopped tasks**: two or more of the last ten were stopped part way;
+  - **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, unless a plugin
+    or a notification sent it.
+
+**Ask Claude** is one row of the [skills](skills.md): Status, Insight, Standup, Ship check, Handoff and Wrap up. A press
+sends Claude a short prompt that names the skill (`Use the cockpit:status skill: where does my work stand?`).
 
 ## Codebase guide
 

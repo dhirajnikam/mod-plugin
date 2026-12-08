@@ -1,0 +1,18 @@
+ts	id	event	commit	hash	note	result
+2026-12-08T16:58:09Z	insight-post	add	e8100e0	7ef62b1167fa5f5b	insights() returns at most 3 lines, and an empty list when no finished flow started in the 7 days before now	unchecked
+2026-12-08T16:58:09Z	insight-counts	add	e8100e0	7ef62b1167fa5f5b	the Verify tip's N of the last M has N <= M, M counts only flows that changed lines, and each flow id counts once	unchecked
+2026-12-08T16:58:09Z	insight-input	add	e8100e0	7ef62b1167fa5f5b	running flows, duplicate ids, flows from the future and missing ms or endedAt never throw and are left out or measured start to end	unchecked
+2026-12-08T16:58:10Z	insight-post	run	e8100e0	7ef62b1167fa5f5b	exit 0, 16 s	holds
+2026-12-08T16:58:26Z	insight-counts	run	e8100e0	7ef62b1167fa5f5b	exit 0, 15.9 s	holds
+2026-12-08T16:58:42Z	insight-input	run	e8100e0	7ef62b1167fa5f5b	exit 0, 16 s	holds
+2026-12-08T17:02:02Z	insight-post	mutate	e8100e0	7ef62b1167fa5f5b	killed 7, survived 5, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 7 of 12
+2026-12-08T17:02:02Z	insight-counts	mutate	e8100e0	7ef62b1167fa5f5b	killed 7, survived 5, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 7 of 12
+2026-12-08T17:02:02Z	insight-input	mutate	e8100e0	7ef62b1167fa5f5b	killed 7, survived 5, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 7 of 12
+2026-12-08T17:05:19Z	insight-post	mutate	e8100e0	7ef62b1167fa5f5b	killed 10, survived 2, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 10 of 12
+2026-12-08T17:05:19Z	insight-counts	mutate	e8100e0	7ef62b1167fa5f5b	killed 10, survived 2, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 10 of 12
+2026-12-08T17:05:19Z	insight-input	mutate	e8100e0	7ef62b1167fa5f5b	killed 10, survived 2, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 10 of 12
+2026-12-08T17:08:26Z	insight-post	mutate	e8100e0	7ef62b1167fa5f5b	killed 11, survived 1, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 11 of 12
+2026-12-08T17:08:26Z	insight-counts	mutate	e8100e0	7ef62b1167fa5f5b	killed 11, survived 1, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 11 of 12
+2026-12-08T17:08:26Z	insight-input	mutate	e8100e0	7ef62b1167fa5f5b	killed 11, survived 1, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 11 of 12
+2026-12-08T17:08:33Z	waived-cockpit-hooks-pane-overview-tab-tsx	waive	e8100e0		layout and preview scene: drawing only, covered by the render and width tests	waived
+2026-12-08T17:08:33Z	waived-scripts-draw-previews-py	waive	e8100e0		layout and preview scene: drawing only, covered by the render and width tests	waived

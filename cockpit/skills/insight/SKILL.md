@@ -1,0 +1,41 @@
+---
+name: insight
+description: Use when the developer asks how to work better or faster, where their time goes, or for a retro - "insight", "where does my time go", "how can I optimise", "what slows me down", "weekly review". Reads Cockpit's history and git for the last 7 days and answers with at most three findings, each with the number behind it and one thing to do. Changes nothing.
+---
+
+# Insight
+
+Find the few patterns in the last week of work that are worth changing, and say what to do about each. Read, never write.
+
+## Read
+
+1. `.cockpit/history.json`. Take `flows` whose `status` is `done` or `aborted` and whose `startedAt` (ms since 1970) falls in the last 7 days. For each: time is `ms`, else `endedAt - startedAt`; lines changed are `add + del`; `reached` lists the steps it got to (`Verify` means a test ran); `turns` above 1 means it needed more than one go; `commit` is the commit Cockpit made, `""` when none.
+2. `agents` in the same file: each agent run's `type`, `status` and, for the testers, what they found.
+3. `git log --since="7 days ago" --numstat --format="%h %ad %s" --date=short`: commits, the files they touch most, and fix commits (`fix:` or "fix" in the subject) that follow soon after a change to the same file.
+
+No history file means Cockpit has not seen a finished task here yet: say that in one line and use git alone.
+
+## Find
+
+Count, then keep only what clears its bar. Candidates, most useful first:
+
+- **Untested changes**: of the tasks that changed lines, how many never reached `Verify`. Worth saying at half or more of at least three.
+- **Stopped tasks**: `aborted` tasks among the last ten. Worth saying at two or more.
+- **Many-turn tasks**: tasks with `turns` of 3 or more. Worth saying at two or more; name the one with the most.
+- **Hot files**: a file changed in many of the week's commits, or a file with a fix commit soon after a change. Worth saying at three commits or one quick fix.
+- **Time sinks**: the share of the week's time taken by the longest two tasks. Worth saying above half.
+- **Testers that failed**: agent runs of the prover or breaker that reported failures, and whether a later run passed.
+
+## Answer
+
+```
+This week: <n tasks> · <total time> · +<add> −<del> · <n commits>
+1. <finding with its number> → <one concrete thing to do, a command where there is one>
+2. ...
+3. ...
+```
+
+- At most three findings. Zero is a fine answer: "Nothing stands out this week" beats a weak finding.
+- Each finding carries the count it rests on ("4 of 6 changes"), so the developer can check it.
+- The action is specific to this repository: `/cockpit test`, "turn on Verify every turn in /config", "split <task> into steps", "add a test for <file>".
+- Work done outside Claude Code is not in Cockpit's history: when git shows much more than the history, say the figures cover work with Claude only.

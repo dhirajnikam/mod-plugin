@@ -29,7 +29,7 @@ Every tab opens on one plain sentence of what is happening and the few things yo
 
 | Tab | What you see and do |
 |---|---|
-| [**Overview**](docs/overview.md) | One plain sentence of what Claude is doing now, then changed files, checks, agents and the pull request; the steps as a checklist and the last decisions as short sentences; a **codebase guide** Claude writes and you refine; under More: the progress ring, the agents as a neural view, context with Compact and Clear, **Undo this turn** on each earlier flow |
+| [**Overview**](docs/overview.md) | One plain sentence of what Claude is doing now, then changed files, checks, agents and the pull request; the steps as a checklist and the last decisions as short sentences; **This week**: your week's work in one line and at most two tips, each with what to do; **Ask Claude**: the skills, one press each; a **codebase guide** Claude writes and you refine; under More: the progress ring, the agents as a neural view, context with Compact and Clear, **Undo this turn** on each earlier flow |
 | [**Activity**](docs/activity.md) | A live feed of every file read, edited or searched; your codebase's features as a map, with what is being worked on lit; the impact of a change |
 | [**Agents**](docs/agents.md) | Build, Verify and Review pipelines; the **model and effort** for each agent chosen from its task; six experts and agents you describe in plain words; each agent's progress, who started it, and two testers on every change; agents **in their own worktree** (Claude Code's isolation) with Bring back and Remove; a notice when work is done while you are not watching |
 | [**Git**](docs/git.md) | **Several repositories** in one folder, with a picker; the next commit, written from the diff; commit modes from manual to automatic; a git graph of every branch; the branch's **pull request** with its review and CI checks, kept live while a check runs, and Fix failing checks |
@@ -43,6 +43,10 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
   of checkable milestones and works through them, testing each, each cycle told what the earlier ones did, until the
   judges agree every one is done. It pauses for you on anything hard to undo, unless you opt into **Full** mode with a
   budget or time limit: then the run goes on by itself and pushes and merges its pull request, until its session ends.
+- **[Skills](docs/skills.md)**: six skills Claude follows when you ask: **status** (where your work stands, in six
+  lines), **insight** (what in your last week is worth changing), **standup**, **ship-check** (ready to push, or
+  not and why), **handoff** (a note to pick the work up cold) and **wrapup** (deadline mode). Ask in your own words,
+  type `/cockpit:status`, or press one under **Ask Claude** on the Overview.
 - **[Judges](docs/judges.md)**: when Claude asks you something, a panel of 3 to 9 model judges, each with its own point
   of view, votes. In Auto mode a clear winner answers; anything that publishes, pushes, deletes or touches settings
   comes to you.
@@ -63,6 +67,7 @@ the chat ([Focus](docs/overview.md#focus-colours-and-live-figures) hides them).
 | `/cockpit flow <plan\|task\|build\|docs\|check\|answer>` | put the current task on another [flow](docs/flows.md) (where its steps come from) |
 | `/cockpit focus [on\|off]` | hide or show Claude's tool activity in the chat |
 | `/cockpit theme <auto\|paper\|white\|black\|solarized\|nord>` | switch the theme |
+| `/cockpit:status`, `:insight`, `:standup`, `:ship-check`, `:handoff`, `:wrapup` | the [skills](docs/skills.md): ask in your own words, or by name |
 
 ## Privacy and cost
 

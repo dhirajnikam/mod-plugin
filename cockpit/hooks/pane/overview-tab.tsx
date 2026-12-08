@@ -5,7 +5,7 @@ import { verifyState, similarRuns, recallOf, expertGlyph, passedOf } from '../co
 import { ctxShades, ctxLevel, ctxColor } from '../core/theme'
 import { INITIAL } from '../core/state'
 import { STATUS_WORD } from '../agents/agents-view'
-import { set, setUi, inBackground } from '../core/core'
+import { set, setUi, inBackground, submitPrompt, toast } from '../core/core'
 import { tally, SEAT_NAMES, seatShort } from '../judges/judges'
 import { stopAutopilot, resumeAutopilot } from '../judges/autopilot'
 import { fmt, kTok, plural } from '../core/text'
@@ -25,6 +25,19 @@ import { openTab } from './tabs'
 import { ticketLabel } from '../tickets/tickets'
 import type { Neuron } from '../ui/svg'
 import { modeOf, MODES } from '../core/modes'
+import { insights } from '../flows/insight'
+import { startPipeline } from '../agents/agents'
+
+// Cockpit's skills, one press each: the prompt names the skill, so Claude loads it whatever the host does with a slash
+export const ASKS: { id: string; label: string; ask: string }[] = [
+  { id: 'status', label: 'Status', ask: 'where does my work stand?' },
+  { id: 'insight', label: 'Insight', ask: 'what in my last week of work is worth changing?' },
+  { id: 'standup', label: 'Standup', ask: 'write my standup update.' },
+  { id: 'ship-check', label: 'Ship check', ask: 'is this branch ready to push?' },
+  { id: 'handoff', label: 'Handoff', ask: 'write a handoff note so the work can be picked up cold.' },
+  { id: 'wrapup', label: 'Wrap up', ask: 'wrap this up: make the main path work and cut what is half done.' },
+]
+export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`
 
 export function Overview($: $, v: V) {
   const { Box, Button, Text, Svg } = v.ui
@@ -75,6 +88,8 @@ export function Overview($: $, v: V) {
     }
     return `${d.status === 'advised' ? 'Judges advise' : 'Deciding'}: ${d.q}`
   }
+  // The week's work in a few lines; none while there is no finished work, so a fresh install shows no empty heading
+  const week = insights([...s.past, ...s.flows], v.now)
   const totals = s.flows.reduce((a, f) => ({ ms: a.ms + ((f.endedAt ?? v.now) - f.startedAt), add: a.add + f.add, del: a.del + f.del, commits: a.commits + (f.commit ? 1 : 0) }), { ms: 0, add: 0, del: 0, commits: 0 })
   return (
     <Box flexDirection="column" gap={v.desk ? 'md' : 1}>
@@ -207,6 +222,37 @@ export function Overview($: $, v: V) {
           {decs.length > 3 && <Text color={t.faint}>{`+ ${decs.length - 3} more under More`}</Text>}
         </Box>
       )}
+      {week.length > 0 && (
+        <Box flexDirection="column">
+          <Head v={v} label="This week" />
+          <Text color={t.dim} wrap="wrap">{week[0]}</Text>
+          {week.slice(1).map(x => (
+            <Box key={`wk-${x}`} flexDirection="column">
+              <Text wrap="wrap">
+                <Text color={t.accent}>{'→ '}</Text>
+                <Text color={t.text}>{x}</Text>
+              </Text>
+              {/* The tip that names a command does it on a press */}
+              {x.includes('/cockpit test') && (
+                <Button key="wk-test" plain onPress={() => inBackground($, 'verify', 'Tests', () => startPipeline($, 'verify'))}>
+                  <Text color={t.accent}>{'  Run tests now ›'}</Text>
+                </Button>
+              )}
+            </Box>
+          ))}
+        </Box>
+      )}
+      {/* The skills, as one row of plain buttons: nothing to read until one is wanted */}
+      <Box flexDirection="column">
+        <Head v={v} label="Ask Claude" />
+        <Box flexWrap="wrap" columnGap={sp(v, 2)}>
+          {ASKS.map(a => (
+            <Button key={`ask-${a.id}`} plain onPress={() => submitPrompt($, askPrompt(a), () => void toast($, `Could not ask Claude for ${a.label.toLowerCase()}`))}>
+              <Text color={t.accent}>{a.label}</Text>
+            </Button>
+          ))}
+        </Box>
+      </Box>
       <More v={v} id="fold-more" open={isOpen('more')} onPress={() => toggle('more')} />
       {isOpen('more') && (
         <Box flexDirection="column" gap={v.desk ? 'md' : 1}>

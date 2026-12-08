@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **This week** on the Overview: your last 7 days of work with Claude in one line (tasks, time, lines changed), and at
+  most two tips that each say what to do: changes that never reached Verify (with **Run tests now ›**), tasks stopped
+  part way, tasks that needed many turns. Shown only when there is finished work.
+- **Skills**: six skills ship with the plugin, `cockpit:status`, `cockpit:insight`, `cockpit:standup`,
+  `cockpit:ship-check`, `cockpit:handoff` and `cockpit:wrapup`. Each reads Cockpit's history and git and answers in a
+  short, fixed shape; none commits or pushes.
+- **Ask Claude** on the Overview: the skills as one row of buttons, one press each.
+
 ## [0.17.0] - 2026-12-02
 
 ### Removed

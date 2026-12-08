@@ -23,6 +23,12 @@ const disk: Record<string, string> = {
   '/repo/.claude/settings.local.json': JSON.stringify({ enabledMcpjsonServers: ['github'] }),
   '/repo/.claude/skills/release/SKILL.md': '---\nname: release\ndescription: Cut a release and write its notes\n---\n',
   '/repo/.claude/skills/triage/SKILL.md': '---\nname: triage\ndescription: Sort new issues by area and urgency\ndisable-model-invocation: true\n---\n',
+  // An earlier week of work, so the Overview's This week has something to say
+  '/repo/.cockpit/history.json': JSON.stringify({ version: 1, flows: [
+    { id: 'h1', task: 'add rate limits to the login endpoint', startedAt: 1_699_700_000_000, endedAt: 1_699_700_900_000, ms: 900_000, status: 'done', reached: ['Understand', 'Implement', 'Verify'], ops: 6, add: 84, del: 12, decisions: 0, commit: 'a1b2c3d', turns: 1 },
+    { id: 'h2', task: 'session cookie refresh', startedAt: 1_699_800_000_000, endedAt: 1_699_801_500_000, ms: 1_500_000, status: 'done', reached: ['Understand', 'Implement'], ops: 9, add: 120, del: 30, decisions: 0, commit: '', turns: 3 },
+    { id: 'h3', task: 'fix the flaky signup test', startedAt: 1_699_900_000_000, endedAt: 1_699_900_600_000, ms: 600_000, status: 'done', reached: ['Understand', 'Implement'], ops: 3, add: 9, del: 4, decisions: 0, commit: 'e4f5a6b', turns: 1 },
+  ], agents: [], commits: [] }),
 }
 function stand(on: any) {
   let n = 0
@@ -35,6 +41,11 @@ function stand(on: any) {
   on('store.get', async () => ({ value: undefined }))
   on('store.set', async () => ({ value: undefined }))
   on('session.cwd', async () => ({ value: '/repo' }))
+  on('session.start', async () => ({ cwd: '/repo' }))
+  on('config.list', async () => ({ value: [] }))
+  on('agent.register', async (_: unknown, e: any) => ({ value: { agent: `cockpit:${e.name}` } }))
+  on('command.register', async () => ({ value: {} }) as never)
+  on('clock.every', async () => ({ value: {} }) as never)
   on('session.measure', async () => ({ changed: [] }))
   on('session.usage', async () => ({ value: { startedAt: 0, context: { window: 200000, tokens: 52000, percent: 26, breakdown: { categories: [{ name: 'Messages', tokens: 52000 }], totalTokens: 52000 } }, rateLimits: [], cost: { usd: 0.42 } } }) as never)
   on('model.complete', async () => ({ value: { isAnswered: false, reason: 'empty-reply' } }) as never)
@@ -91,6 +102,8 @@ const prompt = async ($: any, text: string) => {
 
 test('draw the previews', { timeoutMs: 60_000 }, async ($, on) => {
   stand(on)
+  // A session start reads the earlier week from the history file
+  await $.session.start({ source: 'startup', cwd: '/repo', surface: 'desktop', isInteractive: true } as never)
   await $.command.run({ command: 'cockpit', args: 'theme paper' } as never)
   await prompt($, 'Add rate limiting to the login route')
   await $.tool.call({ tool: 'Edit', file_path: '/repo/src/auth/login.ts', old_string: 'a', new_string: 'b\nc', tool_use_id: 'e1' } as never)
