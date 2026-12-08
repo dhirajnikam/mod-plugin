@@ -1,0 +1,32 @@
+$ claude plugin test ./cockpit
+mutate history-keep
+files cockpit/hooks/core/history.ts
+planted 12 of 104 possible edits (sampled, seed 1, at most 12).
+killed    11. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     11 of 12 caught of the defects that ran, 91.7%.
+
+survivors. Each is a defect the check did not notice.
+  cockpit/hooks/core/history.ts:76  number: 0 becomes 1
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    cockpit/hooks/core/history.ts:20  word: 'running' becomes 'string'. exit 1
+  killed    cockpit/hooks/core/history.ts:31  boolean: true becomes false. exit 1
+  killed    cockpit/hooks/core/history.ts:39  compare: !== becomes ===. exit 1
+  killed    cockpit/hooks/core/history.ts:39  word: 'object' becomes 'sha'. exit 1
+  killed    cockpit/hooks/core/history.ts:41  compare: > becomes >=. exit 1
+  killed    cockpit/hooks/core/history.ts:41  word: 'string' becomes 'object'. exit 1
+  killed    cockpit/hooks/core/history.ts:42  compare: < becomes <=. exit 1
+  killed    cockpit/hooks/core/history.ts:42  word: 'id' becomes 'object'. exit 1
+  killed    cockpit/hooks/core/history.ts:42  word: 'id' becomes 'sha'. exit 1
+  killed    cockpit/hooks/core/history.ts:42  word: 'sha' becomes 'id'. exit 1
+  killed    cockpit/hooks/core/history.ts:75  compare: === becomes !==. exit 1
+  survived  cockpit/hooks/core/history.ts:76  number: 0 becomes 1

@@ -1,6 +1,6 @@
 {
   "name": "cockpit",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Cockpit: progress by flow, an autopilot that works until the judges agree it is done, agents with trackers, memory and testers, codebase memory with a feature map, a Rules tab for hooks and permissions, a Tickets tab for Jira and Notion, and a git graph, around the prompt and in a side pane",
   "types": "./types/index.d.ts",
   "author": {
@@ -22,6 +22,7 @@
     "testing",
     "tickets"
   ],
+  "network": { "hosts": ["mcp.atlassian.com", "mcp.notion.com", "github.com", "api.github.com"] },
   "mcpServers": {
     "atlassian": { "type": "http", "url": "https://mcp.atlassian.com/v2/mcp" },
     "notion": { "type": "http", "url": "https://mcp.notion.com/mcp" }

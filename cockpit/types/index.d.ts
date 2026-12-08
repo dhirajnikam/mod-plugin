@@ -207,6 +207,12 @@ export type Flow = {
   costAt?: number
   // Its last turn's duration as the engine measured it: the TurnDuration row that ends it carries the same figure
   ms?: number
+  // When it last changed a file (an edit tool, or a shell command that writes), and when a test run last passed after it
+  // (a test command of the main loop or a subagent whose exit was its own): testAt at or after editAt is "tested"
+  editAt?: number
+  testAt?: number
+  // When a test run Cockpit could not read (piped on, in the background) last ran after it
+  blindAt?: number
 }
 
 export type PlanItem = { id: string; text: string; st: 'pending' | 'in_progress' | 'completed' }
@@ -250,6 +256,8 @@ export type Ph = {
   flows: Flow[]
   // Earlier sessions' flows and agent runs, read from the repository's .cockpit/history.json
   past: Flow[]
+  // The Overview tips hidden for this repository (kept in its history file): 'verify'
+  quietTips: string[]
   // When this session started (session.usage)
   sessionAt?: number
   pastAgents: Agent[]
@@ -335,6 +343,12 @@ export type Ph = {
     openCommit: string
     commitInfo: string
     collapsed: Record<string, boolean>
+    // What the untested tip's own ask saw: asked (its turn runs), failed, narrow, unknown or none (no test run); '' when
+    // no ask is pending. The pane says it once that turn ends with the tip still there; the next prompt clears it
+    testAsk: '' | 'asked' | 'failed' | 'narrow' | 'unknown' | 'none'
+    // The current task's last test run failed: Steps marks Verify so
+    testFailed?: boolean
+
     treeSel: string
     more: boolean
     spawnOpen: boolean

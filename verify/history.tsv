@@ -1,0 +1,114 @@
+ts	id	event	commit	hash	note	result
+2026-12-08T16:58:09Z	insight-post	add	e8100e0	7ef62b1167fa5f5b	insights() returns at most 3 lines, and an empty list when no finished flow started in the 7 days before now	unchecked
+2026-12-08T16:58:09Z	insight-counts	add	e8100e0	7ef62b1167fa5f5b	the Verify tip's N of the last M has N <= M, M counts only flows that changed lines, and each flow id counts once	unchecked
+2026-12-08T16:58:09Z	insight-input	add	e8100e0	7ef62b1167fa5f5b	running flows, duplicate ids, flows from the future and missing ms or endedAt never throw and are left out or measured start to end	unchecked
+2026-12-08T16:58:10Z	insight-post	run	e8100e0	7ef62b1167fa5f5b	exit 0, 16 s	holds
+2026-12-08T16:58:26Z	insight-counts	run	e8100e0	7ef62b1167fa5f5b	exit 0, 15.9 s	holds
+2026-12-08T16:58:42Z	insight-input	run	e8100e0	7ef62b1167fa5f5b	exit 0, 16 s	holds
+2026-12-08T17:02:02Z	insight-post	mutate	e8100e0	7ef62b1167fa5f5b	killed 7, survived 5, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 7 of 12
+2026-12-08T17:02:02Z	insight-counts	mutate	e8100e0	7ef62b1167fa5f5b	killed 7, survived 5, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 7 of 12
+2026-12-08T17:02:02Z	insight-input	mutate	e8100e0	7ef62b1167fa5f5b	killed 7, survived 5, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 7 of 12
+2026-12-08T17:05:19Z	insight-post	mutate	e8100e0	7ef62b1167fa5f5b	killed 10, survived 2, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 10 of 12
+2026-12-08T17:05:19Z	insight-counts	mutate	e8100e0	7ef62b1167fa5f5b	killed 10, survived 2, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 10 of 12
+2026-12-08T17:05:19Z	insight-input	mutate	e8100e0	7ef62b1167fa5f5b	killed 10, survived 2, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 10 of 12
+2026-12-08T17:08:26Z	insight-post	mutate	e8100e0	7ef62b1167fa5f5b	killed 11, survived 1, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 11 of 12
+2026-12-08T17:08:26Z	insight-counts	mutate	e8100e0	7ef62b1167fa5f5b	killed 11, survived 1, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 11 of 12
+2026-12-08T17:08:26Z	insight-input	mutate	e8100e0	7ef62b1167fa5f5b	killed 11, survived 1, invalid 0. 12 planted of 75 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 11 of 12
+2026-12-08T17:08:33Z	waived-cockpit-hooks-pane-overview-tab-tsx	waive	e8100e0		layout and preview scene: drawing only, covered by the render and width tests	waived
+2026-12-08T17:08:33Z	waived-scripts-draw-previews-py	waive	e8100e0		layout and preview scene: drawing only, covered by the render and width tests	waived
+2026-12-08T17:28:31Z	insight-post	run	fcbc6fa	e12a6a59d4290035	exit 0, 15.9 s	holds
+2026-12-08T17:28:47Z	insight-counts	run	fcbc6fa	e12a6a59d4290035	exit 0, 16 s	holds
+2026-12-08T17:29:03Z	insight-input	run	fcbc6fa	e12a6a59d4290035	exit 0, 16.1 s	holds
+2026-12-08T17:29:26Z	insight-post	sync	fcbc6fa	e12a6a59d4290035	read the hardening diff: clean() normalises fields, weekOf skips non-flows; the property still holds and the input property now also covers non-objects and bad numbers	holds
+2026-12-08T17:29:26Z	insight-counts	sync	fcbc6fa	e12a6a59d4290035	read the hardening diff: clean() normalises fields, weekOf skips non-flows; the property still holds and the input property now also covers non-objects and bad numbers	holds
+2026-12-08T17:29:27Z	insight-input	sync	fcbc6fa	e12a6a59d4290035	read the hardening diff: clean() normalises fields, weekOf skips non-flows; the property still holds and the input property now also covers non-objects and bad numbers	holds
+2026-12-08T17:32:29Z	insight-post	mutate	fcbc6fa	e12a6a59d4290035	killed 9, survived 3, invalid 0. 12 planted of 141 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 9 of 12
+2026-12-08T17:32:29Z	insight-counts	mutate	fcbc6fa	e12a6a59d4290035	killed 9, survived 3, invalid 0. 12 planted of 141 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 9 of 12
+2026-12-08T17:32:29Z	insight-input	mutate	fcbc6fa	e12a6a59d4290035	killed 9, survived 3, invalid 0. 12 planted of 141 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 9 of 12
+2026-12-08T17:54:08Z	test-signal	add	b79538c	5a7884f29fcc96b0	a shell command counts as a test run only when one part of its chain runs a test runner or test script and does not start with a reader (grep, ls, cat, echo, git…)	unchecked
+2026-12-08T17:54:08Z	history-keep	add	b79538c	9e4953e69164b022	a save never drops a flow, agent or commit the history file held: an unreadable file is not written, an unusable one is kept aside before the backup replaces it	unchecked
+2026-12-08T17:54:09Z	tested-after-verify	add	b79538c	53611028c0c1f1f3	after a Verify pipeline passes at t, every finished flow edited at or before t has testAt = t, and a running flow is untouched	unchecked
+2026-12-08T17:54:09Z	insight-post	run	b79538c	4d5cf51c1544ac4d	exit 0, 16.3 s	holds
+2026-12-08T17:54:25Z	insight-counts	run	b79538c	4d5cf51c1544ac4d	exit 0, 16.3 s	holds
+2026-12-08T17:54:42Z	insight-input	run	b79538c	4d5cf51c1544ac4d	exit 0, 16.2 s	holds
+2026-12-08T17:54:58Z	test-signal	run	b79538c	5a7884f29fcc96b0	exit 0, 16.3 s	holds
+2026-12-08T17:55:14Z	history-keep	run	b79538c	9e4953e69164b022	exit 0, 16.2 s	holds
+2026-12-08T17:55:30Z	tested-after-verify	run	b79538c	53611028c0c1f1f3	exit 0, 16.4 s	holds
+2026-12-08T17:58:46Z	insight-post	mutate	b79538c	4d5cf51c1544ac4d	killed 11, survived 1, invalid 0. 12 planted of 285 possible, seed 1. Report in verify/mutation/insight-post.txt	killed 11 of 12
+2026-12-08T17:58:46Z	insight-counts	mutate	b79538c	4d5cf51c1544ac4d	killed 11, survived 1, invalid 0. 12 planted of 285 possible, seed 1. Report in verify/mutation/insight-counts.txt	killed 11 of 12
+2026-12-08T17:58:46Z	insight-input	mutate	b79538c	4d5cf51c1544ac4d	killed 11, survived 1, invalid 0. 12 planted of 285 possible, seed 1. Report in verify/mutation/insight-input.txt	killed 11 of 12
+2026-12-08T18:01:41Z	test-signal	mutate	b79538c	5a7884f29fcc96b0	killed 8, survived 4, invalid 0. 12 planted of 581 possible, seed 1. Report in verify/mutation/test-signal.txt	killed 8 of 12
+2026-12-08T18:04:40Z	history-keep	mutate	5ad7e74	9e4953e69164b022	killed 11, survived 1, invalid 0. 12 planted of 104 possible, seed 1. Report in verify/mutation/history-keep.txt	killed 11 of 12
+2026-12-08T18:07:42Z	tested-after-verify	mutate	5ad7e74	53611028c0c1f1f3	killed 8, survived 4, invalid 0. 12 planted of 1031 possible, seed 1. Report in verify/mutation/tested-after-verify.txt	killed 8 of 12
+2026-12-08T18:08:23Z	insight-post	sync	5ad7e74	4d5cf51c1544ac4d	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:23Z	insight-counts	sync	5ad7e74	4d5cf51c1544ac4d	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	insight-input	sync	5ad7e74	4d5cf51c1544ac4d	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	test-signal	sync	5ad7e74	5a7884f29fcc96b0	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	history-keep	sync	5ad7e74	9e4953e69164b022	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	tested-after-verify	sync	5ad7e74	53611028c0c1f1f3	round 1 fixes read; editAt survives the read (new test)	holds
+2026-12-08T18:08:24Z	insight-post	run	5ad7e74	4d5cf51c1544ac4d	exit 0, 16.6 s	holds
+2026-12-08T18:08:41Z	insight-counts	run	5ad7e74	4d5cf51c1544ac4d	exit 0, 16.3 s	holds
+2026-12-08T18:08:57Z	insight-input	run	5ad7e74	4d5cf51c1544ac4d	exit 0, 16.6 s	holds
+2026-12-08T18:09:14Z	test-signal	run	5ad7e74	5a7884f29fcc96b0	exit 0, 16.4 s	holds
+2026-12-08T18:09:30Z	history-keep	run	5ad7e74	9e4953e69164b022	exit 0, 16.6 s	holds
+2026-12-08T18:09:47Z	tested-after-verify	run	5ad7e74	53611028c0c1f1f3	exit 0, 16.4 s	holds
+2026-12-08T18:48:03Z	insight-post	run	995b6bf	656b2050f0d5cfd8	exit 0, 16.1 s	holds
+2026-12-08T18:48:20Z	insight-counts	run	995b6bf	656b2050f0d5cfd8	exit 0, 16.2 s	holds
+2026-12-08T18:48:36Z	insight-input	run	995b6bf	656b2050f0d5cfd8	exit 0, 16.4 s	holds
+2026-12-08T18:48:52Z	test-signal	run	995b6bf	925b37cb46b9733e	exit 0, 16.4 s	holds
+2026-12-08T18:49:09Z	history-keep	run	995b6bf	3000081fc19e2ace	exit 0, 16.4 s	holds
+2026-12-08T18:49:25Z	tested-after-verify	run	995b6bf	7395aa682b34effc	exit 0, 16.5 s	holds
+2026-12-08T18:53:23Z	insight-post	sync	995b6bf	656b2050f0d5cfd8	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	insight-counts	sync	995b6bf	656b2050f0d5cfd8	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	insight-input	sync	995b6bf	656b2050f0d5cfd8	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	test-signal	sync	995b6bf	925b37cb46b9733e	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:23Z	history-keep	sync	995b6bf	3000081fc19e2ace	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T18:53:24Z	tested-after-verify	sync	995b6bf	7395aa682b34effc	round 3 fixes; tests for subagent runs, piped runs and two sessions	holds
+2026-12-08T19:17:10Z	insight-post	run	50205b7	f51f23e3c7750a5a	exit 0, 16.8 s	holds
+2026-12-08T19:17:26Z	insight-counts	run	50205b7	f51f23e3c7750a5a	exit 0, 16.7 s	holds
+2026-12-08T19:17:43Z	insight-input	run	50205b7	f51f23e3c7750a5a	exit 0, 16.6 s	holds
+2026-12-08T19:18:00Z	test-signal	run	50205b7	f72079dcf531d0e9	exit 0, 16.6 s	holds
+2026-12-08T19:18:16Z	history-keep	run	50205b7	99ccf2cc06385b7c	exit 0, 16.7 s	holds
+2026-12-08T19:18:33Z	tested-after-verify	run	50205b7	4ce5c22d2c31cbe2	exit 0, 16.8 s	holds
+2026-12-08T19:39:27Z	insight-post	run	48af5da	bd17307df8eeea14	exit 0, 16.9 s	holds
+2026-12-08T19:39:44Z	insight-counts	run	48af5da	bd17307df8eeea14	exit 0, 16.9 s	holds
+2026-12-08T19:40:00Z	insight-input	run	48af5da	bd17307df8eeea14	exit 0, 16.9 s	holds
+2026-12-08T19:40:17Z	test-signal	run	48af5da	cb1be8abfa985eed	exit 0, 16.7 s	holds
+2026-12-08T19:40:34Z	history-keep	run	48af5da	8a6d425445b2de32	exit 0, 16.9 s	holds
+2026-12-08T19:40:51Z	tested-after-verify	run	48af5da	eaea486fcd8be256	exit 0, 16.7 s	holds
+2026-12-08T20:11:28Z	tested-after-verify	sync	560a598	eaea486fcd8be256	round 6: edits only by edit tools inside the repo, no catch-all test word, narrow by the runner's args, summary lines only, ask notes, tips on	holds
+2026-12-08T20:11:28Z	insight-post	run	560a598	3fb8102b9748fbf4	exit 0, 18.2 s	holds
+2026-12-08T20:11:46Z	insight-counts	run	560a598	3fb8102b9748fbf4	exit 0, 19 s	holds
+2026-12-08T20:12:05Z	insight-input	run	560a598	3fb8102b9748fbf4	exit 0, 17.7 s	holds
+2026-12-08T20:12:23Z	test-signal	run	560a598	b3beb6c9472be46b	exit 0, 18.9 s	holds
+2026-12-08T20:12:42Z	history-keep	run	560a598	895d8399187f2eb8	exit 0, 17.4 s	holds
+2026-12-08T20:12:59Z	tested-after-verify	run	560a598	eaea486fcd8be256	exit 0, 17.2 s	holds
+2026-12-08T20:16:05Z	test-signal	mutate	90b2789	b3beb6c9472be46b	killed 8, survived 2, invalid 0. 10 planted of 1239 possible, seed 1. Report in verify/mutation/test-signal.txt	killed 8 of 10
+2026-12-08T20:18:24Z	tested-after-verify	mutate	90b2789	eaea486fcd8be256	killed 8, survived 0, invalid 0. 8 planted of 1095 possible, seed 1. Report in verify/mutation/tested-after-verify.txt	killed 8 of 8
+2026-12-08T20:54:34Z	insight-post	run	97cabb3	db57c81481be004b	exit 0, 17.1 s	holds
+2026-12-08T20:54:51Z	insight-counts	run	97cabb3	db57c81481be004b	exit 0, 17.2 s	holds
+2026-12-08T20:55:08Z	insight-input	run	97cabb3	db57c81481be004b	exit 0, 17.1 s	holds
+2026-12-08T20:55:25Z	test-signal	run	97cabb3	f045b3f1b9ff98ce	exit 0, 16.9 s	holds
+2026-12-08T20:55:42Z	history-keep	run	97cabb3	65e6d8217dcb042d	exit 0, 17.4 s	holds
+2026-12-08T20:56:00Z	tested-after-verify	run	97cabb3	52cbc3bf1447bc23	exit 0, 17 s	holds
+2026-12-08T21:20:25Z	insight-post	run	a21b3a7	ac7f982dff5ef594	exit 0, 16.7 s	holds
+2026-12-08T21:20:42Z	insight-counts	run	a21b3a7	ac7f982dff5ef594	exit 0, 16.9 s	holds
+2026-12-08T21:20:59Z	insight-input	run	a21b3a7	ac7f982dff5ef594	exit 0, 17.2 s	holds
+2026-12-08T21:21:16Z	test-signal	run	a21b3a7	300ebe799a56284c	exit 0, 16.9 s	holds
+2026-12-08T21:21:33Z	history-keep	run	a21b3a7	fa9b466a5129f7aa	exit 0, 17.2 s	holds
+2026-12-08T21:21:50Z	tested-after-verify	run	a21b3a7	69bccd3cfe15fbda	exit 0, 17.2 s	holds
+2026-12-08T21:47:47Z	history-keep	sync	be6a33e	fa9b466a5129f7aa	round 9: unreadable runs left out of the count, folder guards, heredocs, more runners, 0.18.0	holds
+2026-12-08T21:47:47Z	tested-after-verify	sync	be6a33e	69bccd3cfe15fbda	round 9: unreadable runs left out of the count, folder guards, heredocs, more runners, 0.18.0	holds
+2026-12-08T21:47:47Z	insight-post	run	be6a33e	e82562cdd24705d0	exit 0, 17.2 s	holds
+2026-12-08T21:48:04Z	insight-counts	run	be6a33e	e82562cdd24705d0	exit 0, 17.1 s	holds
+2026-12-08T21:48:22Z	insight-input	run	be6a33e	e82562cdd24705d0	exit 0, 16.8 s	holds
+2026-12-08T21:48:38Z	test-signal	run	be6a33e	ce2a4db02fb1e838	exit 0, 17.5 s	holds
+2026-12-08T21:48:56Z	history-keep	run	be6a33e	fa9b466a5129f7aa	exit 0, 17 s	holds
+2026-12-08T21:49:13Z	tested-after-verify	run	be6a33e	69bccd3cfe15fbda	exit 0, 17.2 s	holds
+2026-12-08T22:13:26Z	tested-after-verify	sync	f14dc4e	69bccd3cfe15fbda	round 10: F1 F3 fixed in f14dc4e	holds
+2026-12-08T22:13:26Z	insight-post	run	f14dc4e	e82562cdd24705d0	exit 0, 17.2 s	holds
+2026-12-08T22:13:44Z	insight-counts	run	f14dc4e	e82562cdd24705d0	exit 0, 17.5 s	holds
+2026-12-08T22:14:01Z	insight-input	run	f14dc4e	e82562cdd24705d0	exit 0, 17.9 s	holds
+2026-12-08T22:14:19Z	test-signal	run	f14dc4e	a5076066da2bc516	exit 0, 17.3 s	holds
+2026-12-08T22:14:36Z	history-keep	run	f14dc4e	fa9b466a5129f7aa	exit 0, 21.9 s	holds
+2026-12-08T22:14:58Z	tested-after-verify	run	f14dc4e	69bccd3cfe15fbda	exit 0, 17.7 s	holds

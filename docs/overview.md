@@ -3,14 +3,15 @@
 What the session is doing, at a glance, in one column. Every section opens with the same small capitalised heading,
 with an arrow only where it folds.
 
-![The Overview tab: a commit to confirm, the current flow, checks, the agents as a neural view, changed files and an earlier flow](images/overview.png)
+![The Overview tab: a commit to confirm, what Claude is doing now, changed files, checks and an agent, This week with a tip, the codebase guide and the steps](images/overview.png)
 
 *A preview drawn from the desktop pane; the app's own spacing differs slightly.*
 
 ## From top to bottom
 
-A simpler Overview: since 0.8 it opens on **Now** (one sentence, then changed files, checks, agents and the pull request), then **Steps** (a plain checklist,
-the current one in bold) and **Approach** (the last three decisions as sentences). Everything described below sits behind **More**, folded by default.
+A simpler Overview: since 0.8 it opens on **Now** (one sentence, then changed files, checks, agents and the pull request), then **This week**
+(see [below](#this-week-and-ask-claude)), the codebase guide, **Steps** (a plain checklist, the current one in bold, once a task has
+started), **Approach** (the last three decisions as sentences) and **Ask Claude**. Everything described below sits behind **More**, folded by default.
 
 - **Ticket**, under the first sentence, once you tick one in the [Tickets tab](tickets.md): the ticket being worked
   on (and how many more), linking to that tab.
@@ -37,6 +38,64 @@ the current one in bold) and **Approach** (the last three decisions as sentences
 - **Decisions**: one line each, the question and what came of it; the judges' mode and rules are folded. See
   [Judges](judges.md).
 - **Earlier sessions**, folded: the last flows of earlier sessions, read from `.cockpit/history.json`.
+
+## This week and Ask Claude
+
+**This week** is what your last 7 days of work with Claude in this repository say, read from the finished tasks in
+`.cockpit/history.json` and this session's; tasks a plugin or a notification sent are left out. It sits right under
+what Claude is doing now, and shows only when it has a tip, since a count alone asks nothing of you. Under its heading,
+the week in one line (`7 tasks with Claude · 1h 29m · +245 −69`) that wraps on a narrow pane, never cut; then at most
+two tips (one under 40 columns), each with the number behind it and what to do:
+
+- **untested changes**: Cockpit saw no passing test run, and no test run at all, after half or more of at least three
+  changes (`Cockpit saw no passing test run after 3 of the last 4 changes`), with **Ask Claude to run the tests ›**
+  (one turn: Claude runs the suite on its own and changes nothing) and **Hide** (`/cockpit tips on` brings it back).
+  What counts as a change and as a test run is in [How the untested tip reads your work](#how-the-untested-tip-reads-your-work);
+- **stopped tasks**: two or more of the last ten were stopped part way, with **Ask Claude what they left ›**; a stop
+  followed within 5 minutes by your next task was a rephrase: it is not a stop, and the two asks are one task;
+- **many-turn tasks**: two or more tasks needed 3 turns or more; the one that needed most is named, with
+  the advice to start the next big ask in plan mode.
+
+Work Claude did after an agent's notice (a task that opens with a lowercase tag such as `<task-notification>`) and
+Cockpit's own asks (a skill button, a tip's button) are no tasks of yours, so they are not counted or named. The
+notice's work still counts its lines and changes; the notes Cockpit's own asks write are no changes. A task's time is its turns' working time,
+not the break between them.
+
+![The Overview between tasks: This week with the untested tip and its button, and the stopped tip with its button](images/week.png)
+
+A tip's button is one press while you are free; while Claude works or something waits on you it is words only, as a
+press would start a turn. Steps show once a task has started; before any, the Overview has no five grey dots.
+
+The history is a file you can edit: an entry that is not a task, a number that is not one (or an absurd one), or a
+task with line breaks or control characters is skipped, clamped or cleaned, never drawn as `NaN` or broken text. A
+file that is not a history at all is kept aside as `history.broken-<time>.json`, and its backup takes its place.
+
+**Ask Claude:** is one line with the [skills](skills.md) that fit the moment: Ship check and Handoff when files are
+changed; Status before any task (and Standup once there is work in the history); Standup and Insight after work with
+a clean tree. It hides while Claude works or something waits on you. All six (Status, Insight, Standup, Ship check,
+Handoff, Wrap up) are the first row under **More**, which takes the quick line's place while open. A press sends Claude a short prompt that names the skill (`Use the cockpit:status skill: where
+does my work stand?`) and starts a turn.
+
+## How the untested tip reads your work
+
+- **A change** is a task whose edit tools changed a file a test could cover, in the repository, the main loop's or a
+  subagent's. None of these are: docs, pictures and licences (`README.md`, `docs/guide.md`); stylesheets, pages and
+  translations (`.css`, `.html`, `locales/`); dot folders (`.cockpit`, `.github`); lock files, snapshots and
+  `VERSION`; `node_modules`, `dist`, `vendor` and `third_party` anywhere, and `build`, `target` and `coverage` at the
+  top; files outside the repository; refused or failed edits; anything a shell command wrote; Cockpit's own asks.
+- **A test run** is decided by what runs, not by the word: a runner (`pytest`, `jest`, `playwright`…), a tool's test
+  command (`npm test`, `go test`, `make check`, `./gradlew build`, `mvn install`…), a runner by its path or a test
+  script (`./test.sh`). `mkdir tests`, `npm install -D jest`, `jest --watch`, `tox -e lint`, `mvn test -DskipTests`,
+  `npm test --if-present` and a heredoc that holds a test command are not.
+- **A pass** is a run whose exit is its own: not piped on (`npm test | tail`), not after `||`, not followed by
+  `|| true`, not in the background, and not in another folder or tree (`cd ../other`, `npm --prefix /x`,
+  `git stash`; `cd` into the repository by its full path is fine). It covers every change before it, this session and the next; a run of part of the suite (`path::name`,
+  `-k`, `-t`, `-Dtest=`, `-pl`, a test file, a name right after `jest` or `cargo test`) covers only its own task.
+- **A run Cockpit cannot read** (piped on, in the background) passed as far as you know: its changes are left out of
+  the count, and named only when the tip shows for others (`; 2 more had tests run piped or in the background`).
+- If the button's turn ends with the tip still there, the pane says why until your next prompt: the tests failed,
+  Cockpit took the run for part of the suite, its exit was not its own, or no test run was seen. While the current
+  task's tests have passed, the tip waits, so it never argues with Checks. Records from before 0.18 are left out.
 
 ## Codebase guide
 

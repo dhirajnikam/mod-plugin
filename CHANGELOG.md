@@ -5,6 +5,36 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-09
+
+### Added
+- **This week** on the Overview: at most two tips from your last 7 days of work with Claude, right under what Claude
+  is doing now, each with its number and what to do: changes after which Cockpit saw no passing test run (**Ask
+  Claude to run the tests ›**; a test run that passes clears it; docs and notes are no changes), tasks stopped part way (**Ask Claude what they left ›**), tasks
+  that needed many turns. Shown only when there is a tip, with the week's tasks, time and lines under its heading.
+  **Hide** turns a tip off for the repository; `/cockpit tips on` brings it back.
+  It counts work recorded from 0.18 on, so expect nothing for the first few tasks after updating.
+- **Skills**: six skills ship with the plugin, `cockpit:status`, `cockpit:insight`, `cockpit:standup`,
+  `cockpit:ship-check`, `cockpit:handoff` and `cockpit:wrapup`. Each reads Cockpit's history and git and answers in a
+  short, fixed shape; none commits or pushes, and `wrapup` asks before it parks any code.
+- **Ask Claude** on the Overview: the skills that fit the moment on one line (hidden while Claude works or something
+  waits on you), and all six under More, one press each.
+- The Overview's Steps show once a task has started, and the now line counts steps only then. The previews in
+  `docs/images` are cut to their content.
+
+### Changed
+- A shell command counts as running tests only by what it runs: a test runner, a tool's test command (`rspec`,
+  `make check`, `mvn verify`, `python manage.py test` and the like) or a test script, in any part of a chain. Naming
+  "test" no longer does: `grep test`, `mkdir tests`, `npm install -D jest`, `export NODE_ENV=test`, and `npm ci` is an
+  install. Steps, the spinner and the Overview all go by it. A run passed only when its exit is its own: piped on,
+  after `||` or in the background, it marks no pass, but its changes are left out of the count, and the tip names them only when it shows for others.
+
+### Fixed
+- `.cockpit/history.json` is no longer written over by a session that never read it (its start hook skipped by
+  another plugin, or a failed read): every save adds to what the file holds. A read that fails writes nothing; a file that is not a history is kept aside as
+  `history.broken-<time>.json` and its backup (`history.bak.json`, written after each save) takes its place, with a
+  toast. Before, such a session kept only its own tasks and lost every earlier session's.
+
 ## [0.17.0] - 2026-12-02
 
 ### Removed
@@ -524,7 +554,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   mode, judges for Claude's questions, tester subagents, agents, and a Git tab with several accounts.
 - `ui-template`, the earlier mod, and `design/`, the design Cockpit is built from.
 
-[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.17.0...main
+[Unreleased]: https://github.com/dhirajnikam/mod-plugin/compare/v0.18.0...main
+[0.18.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/dhirajnikam/mod-plugin/compare/v0.16.0...v0.16.1

@@ -1,7 +1,7 @@
 import type { Changed, FileOp, Ph } from '../types'
 import type { $ } from './core/core'
 import { look, set } from './core/core'
-import { repoRoot } from './core/repos'
+import { knownRoot, repoRoot } from './core/repos'
 import { measure } from './core/session'
 import { syncAgents, workChanged } from './agents/agents'
 import { planSeen } from './agents/registry'
@@ -9,9 +9,10 @@ import { refreshRepo, followEdit } from './git/git'
 import { snapTurn } from './git/turns-io'
 import { stopAutopilot, autopilotTurnEnd } from './judges/autopilot'
 import { updateMemory, loadProject, syncMemory } from './memory/memory-io'
-import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf } from './flows/flows'
+import { applyPlan, patchFlow, openedFlow, droppedFlow, resumedFlow, toolFlow, endedFlow, changesOf, testedAll, testedRunning, blindRun } from './flows/flows'
+import { saveHistory } from './core/history'
 import { onFlow } from './flows/flows-io'
-import { stepOf, activityOf, isEditTool } from './flows/tools'
+import { stepOf, activityOf, isEditTool, isTestRun, testExitCounts, isNarrowRun } from './flows/tools'
 
 // The flow-opening half of a prompt: a new flow, the repo read first; returns its id and the repo's changes as they
 // stood, to compare at the turn's end
@@ -55,6 +56,46 @@ export function toolFailed($: $, tool: string, deny: string | undefined, result:
 
 // A main-loop tool call that went through: the codebase memory follows an edit, and the repo shown follows one made
 // in another found repo
+// A main-loop test run that succeeded at `at`: the earlier changes it covers are marked tested and the history saved,
+// so the Overview's untested tip clears, here and next session
+export async function testsPassed($: $, at: number) {
+  await set($, s => testedAll(s, at))
+  await saveHistory($)
+}
+
+// A shell call that went through: a test run passed when its exit is its own (nothing after it can replace that, not
+// in the background). Then it covers the changes before it: all of them, or only its own task's when it ran one file
+// or one test. Anything else (piped on, in the background) proves nothing: the changes stay counted, and the tip says
+// how many of them had such a run, so the number reads as what Cockpit saw
+export async function testRunDone($: $, input: Record<string, unknown>, at: number) {
+  const cmd = String(input.command ?? '')
+  if (!isTestRun(cmd)) return
+  const trusted = input.run_in_background !== true && testExitCounts(cmd, await knownRoot($))
+  const narrow = trusted && isNarrowRun(cmd)
+  await sawAsk($, !trusted ? 'unknown' : narrow ? 'narrow' : '')
+  // A test run that went through ends the failing mark, even one whose exit Cockpit cannot trust for the tip
+  await set($, s => ({ ui: { ...s.ui, testFailed: false } }))
+  if (!trusted) {
+    await set($, s => blindRun(s, at))
+    await saveHistory($)
+    return
+  }
+  await set($, s => (narrow ? testedRunning(s, at) : testedAll(s, at)))
+  await saveHistory($)
+}
+
+// What the tip's own ask saw, while it is pending: the last test run of its turn decides
+async function sawAsk($: $, what: Ph['ui']['testAsk']) {
+  await set($, s => (s.ui.testAsk === '' ? {} : { ui: { ...s.ui, testAsk: what } }))
+}
+
+// A test run that failed: the tip's ask, if pending, says so
+export async function testRunFailed($: $, input: Record<string, unknown>) {
+  if (!isTestRun(String(input.command ?? ''))) return
+  await sawAsk($, 'failed')
+  await set($, s => ({ ui: { ...s.ui, testFailed: true } }))
+}
+
 export async function toolDone($: $, tool: string, op: FileOp | null) {
   if (!op || !isEditTool(tool)) return
   await updateMemory($, op.path)
@@ -67,6 +108,8 @@ export async function toolDone($: $, tool: string, op: FileOp | null) {
 // (null: no prompt of this load started it) with each file's lines then, and the flow it started in
 export async function mainTurnEnd($: $, e: { isAborted?: boolean | undefined; durationMs: number; answer?: string | undefined; turnId: string }, turn: { changed: boolean; atStart: string | null; linesWere: Changed[]; flow: string }) {
   const now = await $.clock.now()
+  // The tip's own ask ended without a test run Cockpit recognised
+  await set($, s => (s.ui.testAsk === 'asked' ? { ui: { ...s.ui, testAsk: 'none' } } : {}))
   // Everything here is the flow's the turn started in. A prompt sent as the turn ended may already have opened the
   // next (and closed this one as stopped): that one's steps and its working mark are not this turn's to end
   const flowId = turn.flow || ((await look($)).flows.at(-1)?.id ?? '')

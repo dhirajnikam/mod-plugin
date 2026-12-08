@@ -1,0 +1,32 @@
+$ claude plugin test ./cockpit
+mutate insight-post
+files cockpit/hooks/flows/insight.ts
+planted 12 of 285 possible edits (sampled, seed 1, at most 12).
+killed    11. The check failed on a planted defect.
+survived  1. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     11 of 12 caught of the defects that ran, 91.7%.
+
+survivors. Each is a defect the check did not notice.
+  cockpit/hooks/flows/insight.ts:33  word: 'number' becomes 'Implement'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    cockpit/hooks/flows/insight.ts:15  number: 0 becomes 1. exit 1
+  survived  cockpit/hooks/flows/insight.ts:33  word: 'number' becomes 'Implement'
+  killed    cockpit/hooks/flows/insight.ts:41  compare: > becomes >=. exit 1
+  killed    cockpit/hooks/flows/insight.ts:44  word: 'number' becomes 'aborted'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:45  operand: delete typeof f.task === 'string' &&. exit 1
+  killed    cockpit/hooks/flows/insight.ts:46  word: 'done' becomes 'object'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:52  word: 'Implement' becomes 'object'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:56  word: 'Verify' becomes 'string'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:72  word: 'verify' becomes 'string'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:90  word: 'verify' becomes 'aborted'. exit 1
+  killed    cockpit/hooks/flows/insight.ts:96  condition: o.working || o.needs becomes true. exit 1
+  killed    cockpit/hooks/flows/insight.ts:97  word: 'handoff' becomes 'string'. exit 1

@@ -5,7 +5,7 @@ import { verifyState, similarRuns, recallOf, expertGlyph, passedOf } from '../co
 import { ctxShades, ctxLevel, ctxColor } from '../core/theme'
 import { INITIAL } from '../core/state'
 import { STATUS_WORD } from '../agents/agents-view'
-import { set, setUi, inBackground } from '../core/core'
+import { set, setUi, inBackground, submitPrompt, toast } from '../core/core'
 import { tally, SEAT_NAMES, seatShort } from '../judges/judges'
 import { stopAutopilot, resumeAutopilot } from '../judges/autopilot'
 import { fmt, kTok, plural } from '../core/text'
@@ -25,6 +25,31 @@ import { openTab } from './tabs'
 import { ticketLabel } from '../tickets/tickets'
 import type { Neuron } from '../ui/svg'
 import { modeOf, MODES } from '../core/modes'
+import { insights, visibleTips, asksNow, OWN_ASK } from '../flows/insight'
+import { saveHistory } from '../core/history'
+
+// Cockpit's skills, one press each: the prompt names the skill, so Claude loads it whatever the host does with a slash
+export const ASKS: { id: string; label: string; ask: string }[] = [
+  { id: 'status', label: 'Status', ask: 'where does my work stand?' },
+  { id: 'insight', label: 'Insight', ask: 'what in my last week of work is worth changing?' },
+  { id: 'standup', label: 'Standup', ask: 'write my standup update.' },
+  { id: 'ship-check', label: 'Ship check', ask: 'is this branch ready to push?' },
+  { id: 'handoff', label: 'Handoff', ask: 'write a handoff note so the work can be picked up cold.' },
+  { id: 'wrapup', label: 'Wrap up', ask: 'wrap this up: make the main path work and list what is half done.' },
+]
+// What a tip's button asks Claude to do: run the project's own tests (a passing run marks the earlier changes tested),
+// or say what the stopped tasks left
+export const TIP_ASKS = {
+  verify: { label: 'Ask Claude to run the tests ›', prompt: `${OWN_ASK}run this project's own test suite once, as its README or scripts name it, on its own: not piped, not in the background. Tell me in one line whether it passed. Change no files.` },
+  status: { label: 'Ask Claude what they left ›', prompt: 'Use the cockpit:status skill: what did my stopped tasks leave unfinished?' },
+} as const
+// Hides a tip for this repository: kept in .cockpit/history.json's `quiet`, so it stays hidden next session
+async function hideTip($: $, action: string) {
+  await set($, s => ({ quietTips: [...new Set([...s.quietTips, action])], ui: { ...s.ui, testAsk: '' } }))
+  await saveHistory($)
+  await toast($, 'Tip hidden for this repository; /cockpit tips on brings it back')
+}
+export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`
 
 export function Overview($: $, v: V) {
   const { Box, Button, Text, Svg } = v.ui
@@ -32,6 +57,8 @@ export function Overview($: $, v: V) {
   const p = progress(s)
   const cur = s.flows[s.flows.length - 1]
   const vs = verifyState(s.agents)
+  // Verify reached by a run that failed: the failing mark, not the tick
+  const failed = (x: { name: string; st: string }) => x.name === 'Verify' && x.st === 'done' && (vs.fail > 0 || !!s.ui.testFailed)
   const err = s.lastError && cur && s.lastError.at >= cur.startedAt ? s.lastError : undefined
   const changed = s.repo.changed.length
   const needs = s.waiting ? 'Claude is waiting for your answer in the chat.' : s.pending ? `Commit "${s.pending.msg}" → ${s.pending.branch}?` : ''
@@ -59,8 +86,8 @@ export function Overview($: $, v: V) {
   const step = stepNo(p)
   const passed = passedOf(vs.cases)
   const nowLine = [
-    s.isWorking ? s.activity : s.flows.length ? 'Idle' : 'Ready',
-    step ? `step ${step.n} of ${step.of}` : '',
+    s.isWorking ? s.activity : s.turnStart ? 'Finished' : 'Idle',
+    step && s.flows.at(-1)?.status === 'running' ? `step ${step.n} of ${step.of}` : '',
     running > 0 ? `${plural(running, 'agent')} running` : '',
     `$${s.cost.toFixed(2)} this session`,
   ].filter(Boolean).join(' · ')
@@ -75,6 +102,19 @@ export function Overview($: $, v: V) {
     }
     return `${d.status === 'advised' ? 'Judges advise' : 'Deciding'}: ${d.q}`
   }
+  // The week's work, and the tips worth showing now (insight.ts decides which)
+  const week = insights([...s.past, ...s.flows], v.now)
+  const tips = visibleTips(week, { testedNow: vs.cases.length > 0 && !vs.fail && !vs.running, narrow: w < 40, quiet: s.quietTips })
+  // The tip's own ask ran and the tip is still there: say why, once that turn is over
+  const ASK_SAW = { failed: 'The tests failed: the tip stays until a run passes', narrow: 'Cockpit took that run for part of the suite, not the earlier changes', unknown: 'Cockpit could not read that run\'s result: run it on its own, not piped or in the background', none: 'Cockpit saw no test run it knows in that turn' } as const
+  const saw = !s.isWorking && s.ui.testAsk !== '' && s.ui.testAsk !== 'asked' ? ASK_SAW[s.ui.testAsk] : ''
+  const busy = s.isWorking || needs !== ''
+  const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length, history: s.past.length > 0 }).map(id => ASKS.find(a => a.id === id)!)
+  const AskButton = (a: (typeof ASKS)[number], at: string) => (
+    <Button key={`${at}-${a.id}`} plain onPress={() => submitPrompt($, askPrompt(a), () => void toast($, `Could not ask Claude for ${a.label.toLowerCase()}`))}>
+      <Text color={t.accent}>{a.label}</Text>
+    </Button>
+  )
   const totals = s.flows.reduce((a, f) => ({ ms: a.ms + ((f.endedAt ?? v.now) - f.startedAt), add: a.add + f.add, del: a.del + f.del, commits: a.commits + (f.commit ? 1 : 0) }), { ms: 0, add: 0, del: 0, commits: 0 })
   return (
     <Box flexDirection="column" gap={v.desk ? 'md' : 1}>
@@ -187,13 +227,47 @@ export function Overview($: $, v: V) {
           {pr && <Text color={pr.checks.fail > 0 || pr.review === 'changes' ? t.bad : t.dim} wrap="truncate-end">{prWords(pr).line}</Text>}
         </Box>
       </Box>
+      {/* This week: the tips, right under what is happening now. A tip's action is one press while you are free; mid-turn
+          or while something waits on you it is words only, as a press would start a turn */}
+      {tips.length > 0 && week && (
+        <Box flexDirection="column">
+          <Head v={v} label="This week" />
+          <Text color={t.dim} wrap="wrap">{week.summary}</Text>
+          {tips.map(x => (
+            <Box key={`wk-${x.text}`} flexDirection="column">
+              <Text wrap="wrap">
+                <Text color={t.accent}>{'→ '}</Text>
+                <Text color={t.text}>{x.text}</Text>
+                {(!x.action || busy) && <Text color={t.dim}>{` · ${x.act}`}</Text>}
+              </Text>
+              {x.action && !busy && (
+                <Box paddingLeft={2} flexDirection="column">
+                  {x.action === 'verify' && saw && <Text color={t.dim} wrap="wrap">{saw}</Text>}
+                  <Box columnGap={sp(v, 2)} flexWrap="wrap">
+                    <Button key={`wk-${x.action}`} plain onPress={() => {
+                      return submitPrompt($, TIP_ASKS[x.action!].prompt, () => void toast($, 'Could not ask Claude'))
+                    }}>
+                      <Text color={t.accent} bold>{x.action === 'verify' && w < 40 ? 'Ask to run tests ›' : TIP_ASKS[x.action].label}</Text>
+                    </Button>
+                    {/* An off switch, kept in this repository's history file */}
+                    <Button key={`wk-hide-${x.action}`} plain onPress={() => hideTip($, x.action!)}>
+                      <Text color={t.dim}>Hide</Text>
+                    </Button>
+                  </Box>
+                </Box>
+              )}
+            </Box>
+          ))}
+        </Box>
+      )}
       {Guide($, v)}
-      {p.steps.length > 0 && (
+      {/* Steps once one has started: five grey dots before any task say nothing */}
+      {p.steps.some(x => x.st !== 'pending') && (
         <Box flexDirection="column">
           <Head v={v} label="Steps" />
           {p.steps.map((x, i) => (
-            <Text key={`step-${i}-${x.name}`} color={x.st === 'active' ? t.text : x.st === 'done' ? t.dim : t.faint} bold={x.st === 'active'} wrap="truncate-end">
-              {`${x.st === 'done' ? '✓' : x.st === 'active' ? '◌' : x.st === 'skipped' ? '↷' : '·'} ${x.name}`}
+            <Text key={`step-${i}-${x.name}`} color={failed(x) ? t.bad : x.st === 'active' ? t.text : x.st === 'done' ? t.dim : t.faint} bold={x.st === 'active'} wrap="truncate-end">
+              {`${failed(x) ? '✗' : x.st === 'done' ? '✓' : x.st === 'active' ? '◌' : x.st === 'skipped' ? '↷' : '·'} ${x.name}`}
             </Text>
           ))}
         </Box>
@@ -207,9 +281,22 @@ export function Overview($: $, v: V) {
           {decs.length > 3 && <Text color={t.faint}>{`+ ${decs.length - 3} more under More`}</Text>}
         </Box>
       )}
+      {/* The two skills that fit the moment, on one line; all six are under More */}
+      {quick.length > 0 && !isOpen('more') && (
+        <Box columnGap={sp(v, 2)} flexWrap="wrap">
+          <Text color={t.dim}>Ask Claude:</Text>
+          {quick.map(a => AskButton(a, 'ask'))}
+        </Box>
+      )}
       <More v={v} id="fold-more" open={isOpen('more')} onPress={() => toggle('more')} />
       {isOpen('more') && (
         <Box flexDirection="column" gap={v.desk ? 'md' : 1}>
+      <Box flexDirection="column">
+        <Head v={v} label="Ask Claude" />
+        <Box flexWrap="wrap" columnGap={sp(v, 2)}>
+          {ASKS.map(a => AskButton(a, 'ask-all'))}
+        </Box>
+      </Box>
       <Box columnGap={sp(v, 2)} flexWrap="wrap">
         {Svg ? (
           <Svg source={ringSvg(p.pct, { accent: t.accent, track: t.track, text: t.text, dim: t.dim })} alt={`${p.pct}% · ${p.stepName}`} width={96} height={96} />
@@ -254,7 +341,7 @@ export function Overview($: $, v: V) {
       <Box flexWrap="wrap" columnGap={sp(v, 1)} alignItems="center">
         {p.steps.map((x, i) => (
           <Text key={`step-${i}-${x.name}`} backgroundColor={x.st === 'active' ? t.wash || undefined : (x.st === 'done' && t.surface) || undefined} color={x.st === 'skipped' ? t.faint : x.st === 'pending' ? t.dim : x.st === 'active' ? t.hi : t.text} bold={x.st === 'active'}>
-            <Text color={x.st === 'done' ? t.ok : x.st === 'active' ? t.accent : t.faint}>{` ${x.st === 'done' ? '✓' : x.st === 'active' ? '●' : x.st === 'skipped' ? '↷' : '○'}`}</Text>
+            <Text color={failed(x) ? t.bad : x.st === 'done' ? t.ok : x.st === 'active' ? t.accent : t.faint}>{` ${failed(x) ? '✗' : x.st === 'done' ? '✓' : x.st === 'active' ? '●' : x.st === 'skipped' ? '↷' : '○'}`}</Text>
             {` ${x.name} `}
           </Text>
         ))}

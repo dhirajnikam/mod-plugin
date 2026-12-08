@@ -58,6 +58,7 @@ through the code.
 | `cockpit/hooks/chat/drawings.tsx` | every drawing around the chat: the band, the spinner, the chat's cards and rows |
 | `cockpit/types/index.d.ts` | the state contract: every value Cockpit keeps |
 | `cockpit/agents/*.md` | the six experts' definitions |
+| `cockpit/skills/*/SKILL.md` | the six [skills](docs/skills.md); the Overview's Ask Claude row (`ASKS` in `pane/overview-tab.tsx`) names each by its folder |
 | `cockpit/tests/` | the tests |
 
 ## Writing a change

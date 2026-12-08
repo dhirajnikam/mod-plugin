@@ -23,6 +23,15 @@ const disk: Record<string, string> = {
   '/repo/.claude/settings.local.json': JSON.stringify({ enabledMcpjsonServers: ['github'] }),
   '/repo/.claude/skills/release/SKILL.md': '---\nname: release\ndescription: Cut a release and write its notes\n---\n',
   '/repo/.claude/skills/triage/SKILL.md': '---\nname: triage\ndescription: Sort new issues by area and urgency\ndisable-model-invocation: true\n---\n',
+  // An earlier week of work, so the Overview's This week has something to say
+  '/repo/.cockpit/history.json': JSON.stringify({ version: 1, flows: [
+    { id: 'h1', task: 'add rate limits to the login endpoint', startedAt: 1_699_700_000_000, endedAt: 1_699_700_900_000, editAt: 1_699_700_500_000, testAt: 1_699_700_900_000, ms: 900_000, status: 'done', reached: ['Understand', 'Implement', 'Verify'], ops: 6, add: 84, del: 12, decisions: 0, commit: 'a1b2c3d', turns: 1 },
+    { id: 'h2', task: 'session cookie refresh', startedAt: 1_699_800_000_000, endedAt: 1_699_801_500_000, editAt: 1_699_801_500_000, ms: 1_500_000, status: 'done', reached: ['Understand', 'Implement'], ops: 9, add: 120, del: 30, decisions: 0, commit: '', turns: 3 },
+    { id: 'h0', task: 'move the auth config into env vars', startedAt: 1_699_650_000_000, endedAt: 1_699_651_800_000, editAt: 1_699_651_800_000, ms: 1_800_000, status: 'done', reached: ['Understand', 'Implement'], ops: 4, add: 30, del: 22, decisions: 0, commit: '', turns: 4 },
+    { id: 'h4', task: 'try a redis session store', startedAt: 1_699_820_000_000, endedAt: 1_699_820_300_000, ms: 300_000, status: 'aborted', reached: ['Understand', 'Explore'], ops: 2, add: 0, del: 0, decisions: 0, commit: '' },
+    { id: 'h5', task: 'rename the auth module', startedAt: 1_699_850_000_000, endedAt: 1_699_850_200_000, ms: 200_000, status: 'aborted', reached: ['Understand'], ops: 1, add: 0, del: 0, decisions: 0, commit: '' },
+    { id: 'h3', task: 'fix the flaky signup test', startedAt: 1_699_900_000_000, endedAt: 1_699_900_600_000, editAt: 1_699_900_600_000, ms: 600_000, status: 'done', reached: ['Understand', 'Implement'], ops: 3, add: 9, del: 4, decisions: 0, commit: 'e4f5a6b', turns: 1 },
+  ], agents: [], commits: [] }),
 }
 function stand(on: any) {
   let n = 0
@@ -35,6 +44,11 @@ function stand(on: any) {
   on('store.get', async () => ({ value: undefined }))
   on('store.set', async () => ({ value: undefined }))
   on('session.cwd', async () => ({ value: '/repo' }))
+  on('session.start', async () => ({ cwd: '/repo' }))
+  on('config.list', async () => ({ value: [] }))
+  on('agent.register', async (_: unknown, e: any) => ({ value: { agent: `cockpit:${e.name}` } }))
+  on('command.register', async () => ({ value: {} }) as never)
+  on('clock.every', async () => ({ value: {} }) as never)
   on('session.measure', async () => ({ changed: [] }))
   on('session.usage', async () => ({ value: { startedAt: 0, context: { window: 200000, tokens: 52000, percent: 26, breakdown: { categories: [{ name: 'Messages', tokens: 52000 }], totalTokens: 52000 } }, rateLimits: [], cost: { usd: 0.42 } } }) as never)
   on('model.complete', async () => ({ value: { isAnswered: false, reason: 'empty-reply' } }) as never)
@@ -77,12 +91,12 @@ function stand(on: any) {
   })
 }
 const pane = (w = 72) => ({ plugin: 'cockpit', surface: 'desktop', component: 'Pane', requestId: 'cockpit', props: { title: 'Cockpit', isFocused: true, bodyColumns: w, placement: 'dock', scroll: { offset: 0, bodyRows: 400 }, view: {} } })
-const dump = async ($: any, tab: string) => {
+const dump = async ($: any, tab: string, name = tab) => {
   await $.command.run({ command: 'cockpit', args: `tab ${tab}` } as never)
   const ui = await $.ui.mount(pane() as never)
   const tree = JSON.stringify(await ui.drawn())
   await ui.unmount()
-  return `@@${tab}@@${tree}@@end@@`
+  return `@@${name}@@${tree}@@end@@`
 }
 const prompt = async ($: any, text: string) => {
   await $.prompt.submit({ text, command: null, isMeta: false, origin: { kind: 'composer' } } as never)
@@ -91,7 +105,11 @@ const prompt = async ($: any, text: string) => {
 
 test('draw the previews', { timeoutMs: 60_000 }, async ($, on) => {
   stand(on)
+  // A session start reads the earlier week from the history file
+  await $.session.start({ source: 'startup', cwd: '/repo', surface: 'desktop', isInteractive: true } as never)
   await $.command.run({ command: 'cockpit', args: 'theme paper' } as never)
+  // Before any task: the week's tips under the now line
+  const week = await dump($, 'overview', 'week')
   await prompt($, 'Add rate limiting to the login route')
   await $.tool.call({ tool: 'Edit', file_path: '/repo/src/auth/login.ts', old_string: 'a', new_string: 'b\nc', tool_use_id: 'e1' } as never)
   await $.turn.complete({ answer: 'done', reason: 'answer', turnId: 'Add rate limiting to the login route', isAborted: false, durationMs: 64000 } as never)
@@ -100,7 +118,7 @@ test('draw the previews', { timeoutMs: 60_000 }, async ($, on) => {
   await $.agent.spawn({ tool_use_id: 'a1', prompt: 'review', description: 'Reviewer', subagentType: 'cockpit:reviewer', provider: { plugin: 'cockpit', tier: 'user' }, parentModel: 'x', background: true, fork: false } as never)
   await $.agent.spawn({ tool_use_id: 'a2', prompt: 'prove', description: 'Prover', subagentType: 'cockpit:prover', provider: { plugin: 'cockpit', tier: 'user' }, parentModel: 'x', background: true, fork: false } as never)
   await $.turn.complete({ agentId: 'ag2', answer: 'CASE PASS limit after 5 tries :: 429\nCASE PASS resets after a minute :: ok\nCASE PASS other routes untouched :: ok', reason: 'answer', turnId: 'ag2', isAborted: false, durationMs: 30000 } as never)
-  const shots = [await dump($, 'overview'), await dump($, 'agents'), await dump($, 'rules')]
+  const shots = [week, await dump($, 'overview'), await dump($, 'agents'), await dump($, 'rules')]
   expect(shots.join('')).toBe('')
 })
 '''
@@ -174,9 +192,32 @@ def shoot(name, tree):
     with tempfile.NamedTemporaryFile('w', suffix='.html', delete=False) as f:
         f.write(page)
     out = os.path.join(ROOT, 'docs', 'images', f'{name}.png')
-    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=652,1100', f'--screenshot={out}', f'file://{f.name}'], capture_output=True, check=True)
+    shot = lambda h: subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', f'--window-size=652,{h}', f'--screenshot={out}', f'file://{f.name}'], capture_output=True, check=True)
+    shot(1100)
+    # Taken again only as tall as its content, so the picture has no empty half
+    tall = content_height(out)
+    if tall: shot(tall)
     os.remove(f.name)
     return out
+
+# How tall a picture's content is: the lowest row that is not the page's background, and a margin. Reads the pixels
+# through macOS's sips; elsewhere 0, and the picture keeps the full window height
+def content_height(path, bg=(0xf3, 0xf2, 0xf2), margin=16):
+    try:
+        bmp = path + '.bmp'
+        subprocess.run(['sips', '-s', 'format', 'bmp', path, '--out', bmp], capture_output=True, check=True)
+        data = open(bmp, 'rb').read()
+        os.remove(bmp)
+    except (OSError, subprocess.CalledProcessError):
+        return 0
+    off, w, h, bpp = int.from_bytes(data[10:14], 'little'), int.from_bytes(data[18:22], 'little'), int.from_bytes(data[22:26], 'little', signed=True), data[28] // 8
+    stride, rows = (w * bpp + 3) & ~3, abs(h)
+    def content(y):  # y counts from the top; a BMP with a positive height is stored bottom row first
+        at = off + (rows - 1 - y if h > 0 else y) * stride
+        px = data[at: at + w * bpp]
+        return any(abs(px[x * bpp + 2] - bg[0]) > 6 or abs(px[x * bpp + 1] - bg[1]) > 6 or abs(px[x * bpp] - bg[2]) > 6 for x in range(0, w, 2))
+    last = next((y for y in range(rows - 1, -1, -1) if content(y)), -1)
+    return min(rows, last + 1 + margin) if last >= 0 else 0
 
 if __name__ == '__main__':
     if not CHROME:

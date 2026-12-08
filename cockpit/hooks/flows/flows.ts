@@ -188,8 +188,32 @@ export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: n
   return {
     ...(activity === undefined ? {} : activityNow(activity)),
     ...(step && !s.reached.includes(step) ? { reached: [...s.reached, step] } : {}),
-    flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(step ? withStep(f, step) : {}) })),
+    flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), ...(step ? withStep(f, step) : {}) })),
   }
+}
+
+// An edit that went through at `at`, the main loop's or a subagent's: its lines count, and when the file is one a
+// test could cover (`stamp`), the running flow was last edited then. A refused or failed edit never gets here
+export function editLanded(s: Ph, op: { add?: number; del?: number } | null, at: number, stamp = true): Partial<Ph> {
+  return { flows: patchFlow(s.flows, 'running', f => ({ add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(stamp ? { editAt: at } : {}) })) }
+}
+
+// A test run succeeded at `at`: every change edited before it, this session's and the history's, counts as tested
+export function testedAll(s: Ph, at: number): Partial<Ph> {
+  return markAll(s, at, 'testAt')
+}
+// A run of one file or test passed at `at`: only the running task, if edited before it, counts as tested
+export function testedRunning(s: Ph, at: number): Partial<Ph> {
+  return { flows: patchFlow(s.flows, 'running', f => (typeof f.editAt === 'number' && f.editAt <= at ? { testAt: at } : {})) }
+}
+// A test run passed or failed out of Cockpit's sight at `at` (piped on, in the background): the tip says so for changes
+// before it
+export function blindRun(s: Ph, at: number): Partial<Ph> {
+  return markAll(s, at, 'blindAt')
+}
+function markAll(s: Ph, at: number, key: 'testAt' | 'blindAt'): Partial<Ph> {
+  const mark = (f: Flow) => (typeof f.editAt === 'number' && f.editAt <= at && (f[key] ?? 0) < at ? { ...f, [key]: at } : f)
+  return { past: s.past.map(mark), flows: s.flows.map(mark) }
 }
 
 // The main turn of flow `id` ends. A prompt sent as the turn ended may already have opened the next (and closed this
@@ -202,7 +226,7 @@ export function endedFlow(s: Ph, id: string, e: { isAborted?: boolean | undefine
   return {
     ...(isLast || s.flows.at(-1)?.status !== 'running' ? { isWorking: false, activity: 'Done' } : {}),
     ...(isLast ? { reached } : {}),
-    flows: s.flows.map(f => (f.id === id && (f.status === 'running' || (!isLast && f.status === 'aborted')) ? { ...f, status: e.isAborted ? ('aborted' as const) : ('done' as const), endedAt: now, reached, ms: e.durationMs } : f)),
+    flows: s.flows.map(f => (f.id === id && (f.status === 'running' || (!isLast && f.status === 'aborted')) ? { ...f, status: e.isAborted ? ('aborted' as const) : ('done' as const), endedAt: now, reached, ms: (f.turns ?? 1) > 1 && typeof f.ms === 'number' ? f.ms + e.durationMs : e.durationMs } : f)),
   }
 }
 

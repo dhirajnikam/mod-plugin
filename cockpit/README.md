@@ -15,12 +15,13 @@ Requires Claude Code 2.1.275 or later. At the prompt of a Claude Code session:
 
 ## What it adds
 
-- [**Overview**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/overview.md): progress by flow, checks, the agents at work as a neural view, context, decisions
+- [**Overview**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/overview.md): progress by flow, checks, the agents at work as a neural view, context, decisions, and your week's work with tips
 - [**Activity**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/activity.md): a live feed, your codebase's features as a map, the impact of a change
 - [**Agents**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/agents.md): pipelines, six experts, agents made from a description, trackers, connections, memory
 - [**Git**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/git.md): commits written from the diff, commit modes, a git graph, accounts
 - [**Rules**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/rules.md): hooks, permission rules and instructions, for the repository or for you
 - [**Autopilot**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/autopilot.md): work on a goal until the judges agree it is done
+- [**Skills**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/skills.md): status, insight, standup, ship-check, handoff and wrapup, built on what Cockpit and git know
 - [**Judges**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/judges.md) and [**flows**](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/flows.md): who answers Claude's questions, and how progress is counted
 
 Before you turn it on, read [Privacy and cost](https://github.com/dhirajnikam/mod-plugin/blob/main/docs/privacy.md): what Cockpit keeps, spends and turns on by default.

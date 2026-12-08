@@ -6,7 +6,8 @@ the [security policy](../SECURITY.md).
 ## What is kept, and where
 
 - **In the repository**, in `.cockpit/` at its top folder: `history.json` (every finished flow and agent run, and
-  Cockpit's commits),
+  Cockpit's commits) with its backup `history.bak.json`, and any history kept aside as `history.broken-<time>.json`;
+  the notes the `handoff` and `wrapup` skills write (`handoff.md`, `wrapup.md`);
   the codebase memory (`memory.json`, `MEMORY.md`, the feature pages in `memory/`), hand-off briefs, and the
   autopilot's roadmap. The folder has its own `.gitignore` of `*`, so none of it is committed, auto-commit included.
 - **In Claude Code's plugin store**, across sessions: Focus, the theme, the judges' mode and the Agents settings; the

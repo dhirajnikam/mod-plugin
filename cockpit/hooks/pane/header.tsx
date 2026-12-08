@@ -36,7 +36,7 @@ export function Header($: $, v: V) {
             {s.theme === 'auto' ? <Text color={t.dim}>◐</Text> : <Text color={THEMES[s.theme].accent} backgroundColor={THEMES[s.theme].bg}>●</Text>}
           </Button>
         )}
-        <Text backgroundColor={s.waiting ? t.busy : s.isWorking ? t.accent : t.text} color={t.bg || 'inverseText'}>{` ${run} `}</Text>
+        {s.waiting || s.isWorking ? <Text backgroundColor={s.waiting ? t.busy : t.accent} color={t.bg || 'inverseText'}>{` ${run} `}</Text> : <Text color={t.dim}>{run}</Text>}
       </Box>
     </Box>
   )

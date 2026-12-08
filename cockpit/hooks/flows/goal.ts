@@ -10,7 +10,7 @@ export function goal(on: Parameters<Register>[0]) {
     else if (args) await set($, { goal: { text: args, at: await $.clock.now() } })
     return r
   }).catch(($, e, next) => next(e))
-  on('tool.call', { tool: 'ProposeGoal' }, async ($, e, next) => {
+  on('tool.call', { tool: 'ProposeGoal' } as {}, async ($, e, next) => {
     const r = await next(e)
     const cond = 'result' in r ? (r.result as { condition?: unknown } | undefined)?.condition : undefined
     if (!e.agentId && !r.isError && typeof cond === 'string' && cond) await set($, { goal: { text: cond, at: await $.clock.now() } })

@@ -43,7 +43,8 @@ test('the flow reducers keep the flow and its mirror fields together', async () 
   const again = resumedFlow(done, 9)
   expect([again.flows![0]!.status, again.flows![0]!.turns, again.turnStart]).toEqual(['running', 2, 9])
   // a tool: the running flow counts it, a closed one does not
-  expect(toolFlow(s, 'Verify', { add: 2, del: 1 }).flows![0]).toMatchObject({ ops: 1, add: 2, del: 1, reached: ['Understand', 'Explore', 'Verify'] })
+  // Lines count once the edit lands (editLanded), not as the call starts
+  expect(toolFlow(s, 'Verify', { add: 2, del: 1 }).flows![0]).toMatchObject({ ops: 1, add: 0, del: 0, reached: ['Understand', 'Explore', 'Verify'] })
   expect(toolFlow(done, null, null).flows![0]!.ops).toBe(0)
   expect(reachStep(done, 'Commit').flows[0]!.reached).toEqual(['Understand', 'Commit'])
 })
