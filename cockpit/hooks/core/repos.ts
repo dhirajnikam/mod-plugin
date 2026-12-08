@@ -45,6 +45,11 @@ export function rediscover() {
 }
 // A path's place in the repository (or the session folder, outside one), from its root; null when it is outside. Reads
 // only what is already known (the root found for this folder, else the folder itself), so it never starts a git call
+// The repository's top folder as already known (else the session folder); never starts a git call
+export async function knownRoot($: $) {
+  const cwd = (await $.session.cwd().catch(() => '')).replace(/\\/g, '/')
+  return roots.get(cwd)?.top || cwd
+}
 export async function repoPath($: $, path: string | undefined): Promise<string | null> {
   if (!path || path.startsWith('~')) return null
   // A Windows path (C:\\x or C:/x) is absolute; its slashes are read as /

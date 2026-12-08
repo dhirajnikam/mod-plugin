@@ -89,7 +89,7 @@ does my work stand?`) and starts a turn.
   `npm test --if-present` and a heredoc that holds a test command are not.
 - **A pass** is a run whose exit is its own: not piped on (`npm test | tail`), not after `||`, not followed by
   `|| true`, not in the background, and not in another folder or tree (`cd ../other`, `npm --prefix /x`,
-  `git stash`). It covers every change before it, this session and the next; a run of part of the suite (`path::name`,
+  `git stash`; `cd` into the repository by its full path is fine). It covers every change before it, this session and the next; a run of part of the suite (`path::name`,
   `-k`, `-t`, `-Dtest=`, `-pl`, a test file, a name right after `jest` or `cargo test`) covers only its own task.
 - **A run Cockpit cannot read** (piped on, in the background) passed as far as you know: its changes are left out of
   the count, and named only when the tip shows for others (`; 2 more had tests run piped or in the background`).

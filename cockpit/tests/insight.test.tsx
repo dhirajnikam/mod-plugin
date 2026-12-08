@@ -47,6 +47,10 @@ test('a test run is what runs, never the word: runners, sub-commands, monorepo f
   // Its own exit: a trailing ; or newline ends the chain, a folder inside the repository is fine
   for (const c of ['npm test;', 'npm test\n', 'cd web && npm test', 'npm --prefix web test'])
     expect([c, testExitCounts(c)]).toEqual([c, true])
+  // The repository's own folder by its full path is inside it
+  for (const c of ['cd /repo && npm test', 'cd /repo/cockpit && claude plugin test .', 'make -C /repo test', 'npm --prefix /repo test'])
+    expect([c, testExitCounts(c, '/repo'), testExitCounts(c)]).toEqual([c, true, false])
+  expect(testExitCounts('cd /repo2 && npm test', '/repo')).toBe(false)
   expect([isNarrowRun('pytest tests/test_a.py::test_one'), isNarrowRun('npm test -- -t init'), isNarrowRun('cargo test add'), isNarrowRun('go test ./...'), isNarrowRun('npm test')]).toEqual([true, true, true, false, false])
   // Read from the runner's own words: a test file is narrow; a log file, a timeout -t or a whole folder is not
   expect([isNarrowRun('pytest tests/test_a.py'), isNarrowRun('npm test > test_out.log'), isNarrowRun('pytest -t 30'), isNarrowRun('pytest tests/'), isNarrowRun('jest -t login')]).toEqual([true, false, false, false, true])
@@ -329,6 +333,25 @@ test('a test command that succeeds clears the untested tip, this session and in 
   await q.unmount()
   // Saved: the next session reads them as tested
   expect(JSON.parse(disk['/repo/.cockpit/history.json']!).flows.filter((f: any) => ['1', '2', '3'].includes(f.id)).every((f: any) => typeof f.testAt === 'number')).toBe(true)
+})
+
+test('a failed run then a passing rerun in the same turn ends the failing mark, even when the rerun is piped', { timeoutMs: 20_000 }, async ($, on) => {
+  let failing = true
+  on('prompt.submit', async (_: unknown, e: any) => ({ text: e.text }))
+  on('turn.complete', async () => ({ text: '' }))
+  on('model.complete', async () => ({ value: { isAnswered: false, reason: 'empty-reply' } }) as never)
+  on('tool.call', async (_: unknown, e: any) => (e.tool === 'Bash' && failing ? { result: 'Error: 2 tests failed', isError: true } : { result: 'ok' }) as never)
+  stand(on, JSON.stringify({ version: 1, flows: [], agents: [], commits: [] }))
+  await $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never)
+  await $.prompt.submit({ text: 'run the tests', command: null, isMeta: false, origin: { kind: 'composer' } } as never)
+  await $.turn.start({ text: 'run the tests', turnId: 't1' } as never).catch(() => null)
+  await $.tool.call({ tool: 'Bash', command: 'npm test', tool_use_id: 'b1' } as never).catch(() => null)
+  failing = false
+  await $.tool.call({ tool: 'Bash', command: 'cd /repo && npm test 2>&1 | tail -5', tool_use_id: 'b2' } as never).catch(() => null)
+  await $.turn.complete({ answer: 'passed', reason: 'answer', turnId: 't1', isAborted: false, durationMs: 5000 } as never)
+  const p = await $.ui.mount(pane('terminal', 60) as never)
+  expect(text(await p.drawn())).not.toContain('✗ Verify')
+  await p.unmount()
 })
 
 test('with no history the Overview has no This week heading, and each Ask Claude button hands Claude its skill', { timeoutMs: 20_000 }, async ($, on) => {

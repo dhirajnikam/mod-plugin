@@ -136,7 +136,8 @@ export const isTestRun = (cmd: string): boolean => chain(cmd).some(p => runsTest
 // A test command whose exit says whether its tests passed: every test run in it is followed only by `&&` (or ends it).
 // Piped to `tail`, followed by `|| true` or `; echo done`, or sent to the background with `&`, the exit is another
 // command's, so it proves nothing
-export const testExitCounts = (cmd: string): boolean => {
+// root: the repository's top folder, when known, so `cd /the/repo && npm test` is a run in it
+export const testExitCounts = (cmd: string, root = ''): boolean => {
   const ps = chain(cmd)
   const pipefail = /set\s+-\w*o\s+pipefail/.test(cmd)
   const first = ps.findIndex(p => runsTests(p.cmd))
@@ -145,7 +146,8 @@ export const testExitCounts = (cmd: string): boolean => {
   if (first > 0 && ps[first - 1]!.then === '||') return false
   // Another folder, or the tree changed under the run: `cd ../other && npm test`, `(cd /x && npm test)`, `git stash &&
   // npm test`, `npm --prefix /x test`, `make -C ../other test`. A folder inside (`cd web`) is fine
-  const away = (p: string) => /^(\.\.|\/|~|\$)/.test(p)
+  const top = root.replace(/\/+$/, '')
+  const away = (p: string) => (p.startsWith('/') && !!top && (p.replace(/\/+$/, '') === top || p.startsWith(`${top}/`)) ? false : /^(\.\.|\/|~|\$)/.test(p))
   for (const p of ps.slice(0, first + 1)) {
     const w = words(p.cmd.trim().replace(/^\(+/, ''))
     if (/^(cd|pushd)$/.test(w[0] ?? '') && (w.length < 2 || away(w[1]!))) return false
@@ -157,7 +159,7 @@ export const testExitCounts = (cmd: string): boolean => {
   // sh -c "...": the inner command's exit is the shell's
   const w = words(ps[first]!.cmd.trim())
   const c = w.findIndex(x => /^-\w*c$/.test(x))
-  return !(INTERP.test(leaf(w[0] ?? '')) && c === 1) || testExitCounts(w[2] ?? '')
+  return !(INTERP.test(leaf(w[0] ?? '')) && c === 1) || testExitCounts(w[2] ?? '', root)
 }
 // A run that names part of the suite covers only what it ran. Only a positive sign says so, as the list of flags that
 // take a value is never complete: `path::name`, a filter flag (-k, --grep, -t, --onlyChanged, -Dtest=, -pl), a test

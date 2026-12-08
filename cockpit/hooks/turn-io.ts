@@ -1,7 +1,7 @@
 import type { Changed, FileOp, Ph } from '../types'
 import type { $ } from './core/core'
 import { look, set } from './core/core'
-import { repoRoot } from './core/repos'
+import { knownRoot, repoRoot } from './core/repos'
 import { measure } from './core/session'
 import { syncAgents, workChanged } from './agents/agents'
 import { planSeen } from './agents/registry'
@@ -70,10 +70,11 @@ export async function testsPassed($: $, at: number) {
 export async function testRunDone($: $, input: Record<string, unknown>, at: number) {
   const cmd = String(input.command ?? '')
   if (!isTestRun(cmd)) return
-  const trusted = input.run_in_background !== true && testExitCounts(cmd)
+  const trusted = input.run_in_background !== true && testExitCounts(cmd, await knownRoot($))
   const narrow = trusted && isNarrowRun(cmd)
   await sawAsk($, !trusted ? 'unknown' : narrow ? 'narrow' : '')
-  if (trusted) await set($, s => ({ ui: { ...s.ui, testFailed: false } }))
+  // A test run that went through ends the failing mark, even one whose exit Cockpit cannot trust for the tip
+  await set($, s => ({ ui: { ...s.ui, testFailed: false } }))
   if (!trusted) {
     await set($, s => blindRun(s, at))
     await saveHistory($)
