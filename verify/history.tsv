@@ -91,3 +91,9 @@ ts	id	event	commit	hash	note	result
 2026-12-08T20:55:25Z	test-signal	run	97cabb3	f045b3f1b9ff98ce	exit 0, 16.9 s	holds
 2026-12-08T20:55:42Z	history-keep	run	97cabb3	65e6d8217dcb042d	exit 0, 17.4 s	holds
 2026-12-08T20:56:00Z	tested-after-verify	run	97cabb3	52cbc3bf1447bc23	exit 0, 17 s	holds
+2026-12-08T21:20:25Z	insight-post	run	a21b3a7	ac7f982dff5ef594	exit 0, 16.7 s	holds
+2026-12-08T21:20:42Z	insight-counts	run	a21b3a7	ac7f982dff5ef594	exit 0, 16.9 s	holds
+2026-12-08T21:20:59Z	insight-input	run	a21b3a7	ac7f982dff5ef594	exit 0, 17.2 s	holds
+2026-12-08T21:21:16Z	test-signal	run	a21b3a7	300ebe799a56284c	exit 0, 16.9 s	holds
+2026-12-08T21:21:33Z	history-keep	run	a21b3a7	fa9b466a5129f7aa	exit 0, 17.2 s	holds
+2026-12-08T21:21:50Z	tested-after-verify	run	a21b3a7	69bccd3cfe15fbda	exit 0, 17.2 s	holds
