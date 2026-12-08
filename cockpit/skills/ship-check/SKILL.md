@@ -9,7 +9,7 @@ Answer one question: can this branch go out as it is? Read and run checks; never
 
 ## Steps
 
-1. **The diff.** `git diff <default branch>...HEAD --stat`, then the diff itself. Uncommitted changes count too: `git status --short`.
+1. **The diff.** The default branch is `git symbolic-ref --short refs/remotes/origin/HEAD` without `origin/`. Then `git diff <default branch>...HEAD --stat`, then the diff itself. Uncommitted changes count too: `git status --short`.
 2. **The checks.** Run the project's own test, lint and type-check commands (from the README, `package.json` scripts, `Makefile`, or the CI file). Note each command and its exit code.
 3. **The list.** Look through the diff for each of these, and note the file and line of anything found:
    - secrets or keys, `.env` files, credentials in config
@@ -32,4 +32,4 @@ Worth a look: <smaller things, at most three>   (or "none")
 
 - "Ready: yes" only with every check passing and no blocker. A check you could not run is a blocker until it runs.
 - Blockers first, by how badly they would hurt in production.
-- Then one question with your guess: "Push and open the PR? (yes)". The developer pushes, not you.
+- Then the commands for the developer to run when it is ready (`git push -u origin <branch>`, `gh pr create`). Do not offer to run them and do not run them.

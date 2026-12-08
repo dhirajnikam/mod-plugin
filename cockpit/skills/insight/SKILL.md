@@ -9,7 +9,7 @@ Find the few patterns in the last week of work that are worth changing, and say 
 
 ## Read
 
-1. `.cockpit/history.json`. Take `flows` whose `status` is `done` or `aborted` and whose `startedAt` (ms since 1970) falls in the last 7 days. For each: time is `ms`, else `endedAt - startedAt`; lines changed are `add + del`; `reached` lists the steps it got to (`Verify` means a test ran); `turns` above 1 means it needed more than one go; `commit` is the commit Cockpit made, `""` when none.
+1. `.cockpit/history.json`. Take `flows` whose `status` is `done` or `aborted` and whose `startedAt` (ms since 1970) falls in the last 7 days. For each: time is `ms`, else `endedAt - startedAt`; lines changed are `add + del`; `reached` lists the steps it got to (`Verify` means a test ran); `turns` above 1 means it needed more than one go; `editAt` and `testAt`, when present, are when it last changed a file and last ran a test, so it was tested only when `testAt` is after `editAt`. `commit` is set only when Cockpit's own commit card made the commit: use git, not this field, to say what is committed. Leave out tasks whose text starts with `<` (a plugin or a notification sent them).
 2. `agents` in the same file: each agent run's `type`, `status` and, for the testers, what they found.
 3. `git log --since="7 days ago" --numstat --format="%h %ad %s" --date=short`: commits, the files they touch most, and fix commits (`fix:` or "fix" in the subject) that follow soon after a change to the same file.
 
@@ -19,7 +19,7 @@ No history file means Cockpit has not seen a finished task here yet: say that in
 
 Count, then keep only what clears its bar. Candidates, most useful first:
 
-- **Untested changes**: of the tasks that changed lines, how many never reached `Verify`. Worth saying at half or more of at least three.
+- **Untested changes**: of the tasks that changed code (lines counted, or `Implement` in `reached`), how many had no test run after their last edit (`testAt` after `editAt`; on older records, `Verify` after `Implement` in `reached`). Worth saying at half or more of at least three.
 - **Stopped tasks**: `aborted` tasks among the last ten. Worth saying at two or more.
 - **Many-turn tasks**: tasks with `turns` of 3 or more. Worth saying at two or more; name the one with the most.
 - **Hot files**: a file changed in many of the week's commits, or a file with a fix commit soon after a change. Worth saying at three commits or one quick fix.

@@ -184,12 +184,19 @@ export function resumedFlow(s: Ph, now: number): Partial<Ph> {
 }
 
 // A main-loop tool call as it starts: the running flow counts it and the step it reaches; the mirror keeps the step
-export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null, activity?: string): Partial<Ph> {
+export function toolFlow(s: Ph, step: string | null, op: { add?: number; del?: number } | null, activity?: string, at?: number): Partial<Ph> {
+  const when = at === undefined ? {} : step === 'Implement' ? { editAt: at } : step === 'Verify' ? { testAt: at } : {}
   return {
     ...(activity === undefined ? {} : activityNow(activity)),
     ...(step && !s.reached.includes(step) ? { reached: [...s.reached, step] } : {}),
-    flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(step ? withStep(f, step) : {}) })),
+    flows: patchFlow(s.flows, 'running', f => ({ ops: f.ops + (op ? 1 : 0), add: f.add + (op?.add ?? 0), del: f.del + (op?.del ?? 0), ...(step ? withStep(f, step) : {}), ...when })),
   }
+}
+
+// A Verify pipeline passed at `at`: every finished change before it, this session's and the history's, counts as tested
+export function testedAll(s: Ph, at: number): Partial<Ph> {
+  const mark = (f: Flow) => (f.status !== 'running' && (f.editAt ?? f.startedAt) <= at && (f.testAt ?? 0) < at ? { ...f, testAt: at } : f)
+  return { past: s.past.map(mark), flows: s.flows.map(mark) }
 }
 
 // The main turn of flow `id` ends. A prompt sent as the turn ended may already have opened the next (and closed this

@@ -25,7 +25,7 @@ import { openTab } from './tabs'
 import { ticketLabel } from '../tickets/tickets'
 import type { Neuron } from '../ui/svg'
 import { modeOf, MODES } from '../core/modes'
-import { insights } from '../flows/insight'
+import { insights, visibleTips, asksNow } from '../flows/insight'
 import { startPipeline } from '../agents/agents'
 
 // Cockpit's skills, one press each: the prompt names the skill, so Claude loads it whatever the host does with a slash
@@ -38,15 +38,6 @@ export const ASKS: { id: string; label: string; ask: string }[] = [
   { id: 'wrapup', label: 'Wrap up', ask: 'wrap this up: make the main path work and cut what is half done.' },
 ]
 export const askPrompt = (a: { id: string; ask: string }) => `Use the cockpit:${a.id} skill: ${a.ask}`
-
-// The skills worth one press now: none mid-turn or while something waits on you; with changes, check and hand off;
-// before any task, where things stand; after work with a clean tree, the update and the week
-export function asksNow(o: { working: boolean; needs: boolean; changed: number; flows: number }): string[] {
-  if (o.working || o.needs) return []
-  if (o.changed > 0) return ['ship-check', 'handoff']
-  if (o.flows === 0) return ['status', 'standup']
-  return ['standup', 'insight']
-}
 
 export function Overview($: $, v: V) {
   const { Box, Button, Text, Svg } = v.ui
@@ -97,12 +88,9 @@ export function Overview($: $, v: V) {
     }
     return `${d.status === 'advised' ? 'Judges advise' : 'Deciding'}: ${d.q}`
   }
-  // The week's work: a summary and the tips; the section shows only with a tip, as a count alone asks for nothing. The
-  // Verify tip waits while the current task's tests have passed, so it never argues with Checks above it; a narrow
-  // pane shows one tip
+  // The week's work, and the tips worth showing now (insight.ts decides which)
   const week = insights([...s.past, ...s.flows], v.now)
-  const testedNow = vs.cases.length > 0 && !vs.fail && !vs.running
-  const tips = week.slice(1).filter(x => !(testedNow && x.includes('/cockpit test'))).slice(0, w < 40 ? 1 : 2)
+  const tips = visibleTips(week, { testedNow: vs.cases.length > 0 && !vs.fail && !vs.running, narrow: w < 40 })
   const quick = asksNow({ working: s.isWorking, needs: needs !== '', changed, flows: s.flows.length }).map(id => ASKS.find(a => a.id === id)!)
   const AskButton = (a: (typeof ASKS)[number], at: string) => (
     <Button key={`${at}-${a.id}`} plain onPress={() => submitPrompt($, askPrompt(a), () => void toast($, `Could not ask Claude for ${a.label.toLowerCase()}`))}>
@@ -241,18 +229,21 @@ export function Overview($: $, v: V) {
           {decs.length > 3 && <Text color={t.faint}>{`+ ${decs.length - 3} more under More`}</Text>}
         </Box>
       )}
-      {tips.length > 0 && (
+      {tips.length > 0 && week && (
         <Box flexDirection="column">
-          {/* The week's summary is the heading's note: only the tips under it ask for anything */}
-          <Head v={v} label="This week" note={week[0]!} />
+          {/* The week's summary is the heading's note on a wide pane; a narrow one gives it its own line, so its
+              numbers wrap instead of being cut */}
+          {w >= 50 ? <Head v={v} label="This week" note={week.summary} /> : <Head v={v} label="This week" />}
+          {w < 50 && <Text color={t.faint} wrap="wrap">{week.summary}</Text>}
           {tips.map(x => (
-            <Box key={`wk-${x}`} flexDirection="column">
+            <Box key={`wk-${x.text}`} flexDirection="column">
               <Text wrap="wrap">
                 <Text color={t.accent}>{'→ '}</Text>
-                {/* The pane does the command on a press, so the tip drops the words that name it */}
-                <Text color={t.text}>{x.replace(' · /cockpit test runs it', '')}</Text>
+                <Text color={t.text}>{x.text}</Text>
+                {/* A tip whose action the pane can do draws it as a button below; the rest say it in words */}
+                {!x.action && <Text color={t.dim}>{` · ${x.act}`}</Text>}
               </Text>
-              {x.includes('/cockpit test') && (
+              {x.action === 'verify' && (
                 <Box paddingLeft={2}>
                   {/* Once pressed it says so until the tests are done, so a press never looks lost */}
                   {s.pipeline?.name === 'verify' || vs.running ? (

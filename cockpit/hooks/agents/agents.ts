@@ -14,7 +14,7 @@ import { pickRun, pickLabel } from './pick'
 import { agentSpec, startOf, registerIsolated, worktreeToRun, keepWorktree, measureWorktree } from './worktrees-io'
 import { startBegun, isOwnStart, handoffSent, takeHandoff, nextHandoff, plainType, pipelineStarting, planTaken, spawned, testedAgent } from './registry'
 import { EDIT_TOOLS } from '../flows/tools'
-import { reachStep } from '../flows/flows'
+import { reachStep, testedAll } from '../flows/flows'
 import { onFlow } from '../flows/flows-io'
 
 // The agents the Agents tab keeps
@@ -259,6 +259,12 @@ async function advancePipeline($: $, agentId: string, answer: string, aborted: b
     const vs = verifyState(after.agents)
     // The testers may have written files since the turn's end read the repository
     await workChanged($, { by: 'verify', passed: p.name === 'verify' && vs.passed })
+    // Tests that passed cover every change made before them: the Overview's untested tip clears, here and next session
+    if (p.name === 'verify' && vs.passed) {
+      const at = await $.clock.now()
+      await set($, s => testedAll(s, at))
+      await saveHistory($)
+    }
     return
   }
   await set($, { pipeline: { ...p, index, reports, agentId: '' } })

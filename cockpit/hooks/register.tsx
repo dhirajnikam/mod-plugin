@@ -137,7 +137,7 @@ export const register: Register = (on, options) => {
       else await sawRefusal($, e.tool, r)
       return r
     }
-    await toolStarted($, e.tool, input, op)
+    await toolStarted($, e.tool, input, op, now)
     const r = await next(e)
     // A refused or failed edit changed nothing: no tests, no commit, no re-read for it
     if (r.deny || r.isError) {

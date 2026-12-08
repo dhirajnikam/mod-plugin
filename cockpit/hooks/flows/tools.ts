@@ -4,8 +4,16 @@ import { base } from '../core/text'
 const A = (t: string): Line => ({ t: `+ ${t}`, k: 'a' })
 const D = (t: string): Line => ({ t: `− ${t}`, k: 'd' })
 const lines = (s: string) => s.replace(/\r/g, '').split('\n')
-// A shell command that runs tests (a whole word, so `latest` or `cat tests/x` is not one)
-const TESTS = /\b(tests?|jest|vitest|pytest|unittest|nextest)\b(?!\/)/
+// A shell command that runs tests: a test runner, or a project script named test, ci or check. Each part of a chain is
+// read on its own, and a part that only reads or prints (`grep -rn test`, `ls tests`, `echo test`, `git checkout -b
+// test-x`) is never a test run, whatever words follow it
+const RUNNERS = /\b(jest|vitest|pytest|unittest|nextest|rspec|phpunit|mocha|ava|karma|ctest|tox|nox|cypress\s+run|playwright\s+test|(go|cargo|dotnet|swift|mix|deno|bun|flutter|dart)\s+test|(npm|pnpm|yarn|bun)\s+(run\s+)?(test|ci|check)\w*|make\s+(test|check)\w*|(mvn|mvnw|gradle|gradlew)\b.*\b(test|verify|check)|claude\s+plugin\s+test|rake\s+(test|spec)|tests?)\b(?![\/.])/
+const READERS = /^(grep|rg|ag|ls|cat|head|tail|less|more|echo|printf|find|wc|git|cd|tree|stat|file|which|type|man|awk|sed)$/
+export const isTestRun = (cmd: string) =>
+  cmd.split(/&&|\|\||;|\|/).some(part => {
+    const words = part.trim().replace(/^(\w+=\S*\s+)+/, '').split(/\s+/)
+    return !!words[0] && !READERS.test(words[0].replace(/^.*\//, '')) && RUNNERS.test(part)
+  })
 // The tools that write or edit a file: the one list every reader of "did this change a file" goes by
 export const EDIT_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'MultiEdit']
 export const isEditTool = (tool: string) => EDIT_TOOLS.includes(tool)
@@ -63,7 +71,7 @@ export function activityOf(tool: string, input: Record<string, unknown>) {
     case 'Glob':
       return `Searching ${p || 'the project'}`
     case 'Bash':
-      return TESTS.test(String(input.command)) ? 'Running tests' : `Running ${String(input.command ?? '').split(/\s+/)[0]}`
+      return isTestRun(String(input.command ?? '')) ? 'Running tests' : `Running ${String(input.command ?? '').split(/\s+/)[0]}`
     case 'Agent':
     case 'Task':
       return `Starting a subagent`
@@ -80,7 +88,7 @@ export function stepOf(tool: string, input: Record<string, unknown>) {
   if (tool !== 'Bash') return ''
   const cmd = String(input.command ?? '')
   if (/git commit/.test(cmd)) return 'Commit'
-  if (TESTS.test(cmd)) return 'Verify'
+  if (isTestRun(cmd)) return 'Verify'
   // Work done through the shell counts as the tools' would: writing files is implementing, reading them exploring
   if (/(^|[\s;&|(])(sed\s+-i|perl\s+-p?i|tee\b|mv\b|cp\b|rm\b|mkdir\b|touch\b|patch\b|git\s+apply|python3?\s+-\s*<<|cat\s*>|cat\s*<<[^>]*>)|>\s*[\w./-]+\.\w+/.test(cmd)) return 'Implement'
   if (/(^|[\s;&|(])(cat|head|tail|less|sed\s+-n|grep|rg|find|ls|awk|wc|tree|git\s+(log|show|diff|status|grep|blame))\b/.test(cmd)) return 'Explore'
@@ -99,7 +107,7 @@ export function stepWords(line?: string) {
   if (tool === 'Grep' || tool === 'Glob') return `Searching ${rest.slice(0, 40)}`
   if (tool === 'Bash') {
     const cmd = rest.replace(/^(cd\s+\S+\s*&&\s*)+/, '')
-    if (TESTS.test(cmd) || /plugin test/.test(cmd)) return 'Running the tests'
+    if (isTestRun(cmd)) return 'Running the tests'
     if (/\btsc\b/.test(cmd)) return 'Type-checking'
     return `Running ${cmd.split(/\s+/).slice(0, 3).join(' ').slice(0, 40)}`
   }

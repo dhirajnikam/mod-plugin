@@ -39,11 +39,11 @@ export async function resumeFlow($: $, now: number) {
 }
 
 // A main-loop tool call, as it starts: it drives the activity line, the file list and the running flow's steps
-export function toolStarted($: $, tool: string, input: Record<string, unknown>, op: FileOp | null) {
+export function toolStarted($: $, tool: string, input: Record<string, unknown>, op: FileOp | null, at?: number) {
   const step = stepOf(tool, input)
   return set($, s => ({
     ...(op ? { ops: [...s.ops, op].slice(-200) } : {}),
-    ...toolFlow(s, step, op, activityOf(tool, input)),
+    ...toolFlow(s, step, op, activityOf(tool, input), at),
   }))
 }
 

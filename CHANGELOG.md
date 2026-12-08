@@ -6,19 +6,27 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- **This week** on the Overview: your last 7 days of work with Claude in one line (tasks, time, lines changed), and at
-  most two tips that each say what to do: changes that never reached Verify (with **Run tests now ›**), tasks stopped
-  part way, tasks that needed many turns. Shown only when there is finished work.
+- **This week** on the Overview: at most two tips from your last 7 days of work with Claude, each with its number and
+  what to do: changes with no test run after the edit (with **Run tests now ›**; a Verify run that passes clears it),
+  tasks stopped part way, tasks that needed many turns. Shown only when there is a tip, with the week's tasks, time and
+  lines as its heading's note.
 - **Skills**: six skills ship with the plugin, `cockpit:status`, `cockpit:insight`, `cockpit:standup`,
   `cockpit:ship-check`, `cockpit:handoff` and `cockpit:wrapup`. Each reads Cockpit's history and git and answers in a
   short, fixed shape; none commits or pushes.
 - **Ask Claude** on the Overview: the two skills that fit the moment on one line (hidden while Claude works or
   something waits on you), and all six under More, one press each.
 
+### Changed
+- A shell command counts as running tests only when it runs a test runner or a test script (`rspec`, `phpunit`,
+  `make check`, `mvn verify`, `npm run ci` and the like), in any part of a chain; `grep test`, `ls tests` or
+  `git checkout -b test-x` no longer do. Steps, the spinner and the Overview all go by it.
+
 ### Fixed
 - `.cockpit/history.json` is no longer written over by a session that never read it (its start hook skipped by
   another plugin, or a failed read): every save adds to what the file holds, and a file that does not parse is left
-  as it is. Before, such a session kept only its own tasks and lost every earlier session's.
+  as it is. A read that fails writes nothing; a file that is not a history is kept aside as
+  `history.broken-<time>.json` and its backup (`history.bak.json`, written after each save) takes its place, with a
+  toast. Before, such a session kept only its own tasks and lost every earlier session's.
 
 ## [0.17.0] - 2026-12-02
 

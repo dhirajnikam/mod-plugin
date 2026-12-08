@@ -10,7 +10,7 @@ Write the update the developer would say at standup, from what actually happened
 ## Read
 
 1. `git log --since="<last working day> 00:00" --author="$(git config user.email)" --format="%h %ad %s" --date=format:%a\ %H:%M --all`. On a Monday, the last working day is Friday. With "week" in the ask, take 7 days.
-2. `.cockpit/history.json`: finished `flows` in the same window, for work that has no commit yet (`commit` empty, `add + del` above 0) and tasks that were stopped (`status` aborted).
+2. `.cockpit/history.json`: finished `flows` in the same window, for tasks that were stopped (`status` aborted) and for work git does not show yet. A flow's `commit` is set only when Cockpit's own commit card made it, so never read an empty one as uncommitted: work is uncommitted only when `git status --short` shows it.
 3. `git status --short` and `.cockpit/roadmap.md`, for today's plan.
 4. The developer's open pull requests, only if `gh` is signed in: `gh pr list --author @me --json title,reviewDecision,statusCheckRollup`.
 
